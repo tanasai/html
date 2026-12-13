@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ทะเบียนผู้เข้าพัก ทรัพย์สวนพลู</title>
+<meta name="claude:search" content="ทะเบียนผู้เข้าพักค้างคืน ทรัพย์สวนพลู แบบใช้ได้โดยไม่ต่ออินเทอร์เน็ต บันทึกชื่อ เลขบัตรประชาชน วันเข้า วันออก และทะเบียนรถ ค้นรายชื่อ บันทึกออก และสำรองข้อมูลเป็นไฟล์ ข้อมูลเก็บในเครื่องที่เปิดใช้ หน้าตาเป็นรายการสีเขียวใบพลู เรียกอีกอย่างว่า สมุดลงชื่อผู้มาพัก guest log">
+<meta name="description" content="ทะเบียนผู้เข้าพัก ทรัพย์สวนพลู ใช้ได้โดยไม่ต้องต่ออินเทอร์เน็ต ข้อมูลเก็บในเครื่อง">
+<meta name="theme-color" content="#1d6a43">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ทรัพย์สวนพลู">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+@font-face{font-family:"IBM Plex Sans Thai Looped";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/plex-thai-400.woff2) format("woff2");unicode-range:U+02D7,U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC}
+@font-face{font-family:"IBM Plex Sans Thai Looped";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/plex-latin-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"IBM Plex Sans Thai Looped";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/plex-thai-500.woff2) format("woff2");unicode-range:U+02D7,U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC}
+@font-face{font-family:"IBM Plex Sans Thai Looped";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/plex-latin-500.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"IBM Plex Sans Thai Looped";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/plex-thai-600.woff2) format("woff2");unicode-range:U+02D7,U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC}
+@font-face{font-family:"IBM Plex Sans Thai Looped";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/plex-latin-600.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Noto Serif Thai";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/serif-thai-600.woff2) format("woff2");unicode-range:U+02D7,U+0303,U+0331,U+0E01-0E5B,U+200C-200D,U+25CC}
+@font-face{font-family:"Noto Serif Thai";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/serif-latin-600.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{
+  /* Layout: one narrow working column (max 760px), three tabs. The list is the
+     home screen; one short form adds a guest. Betel-leaf green carries actions. */
+  --bg:#f2f5f0;
+  --surface:#ffffff;
+  --surface-2:#e8eee6;
+  --ink:#17251d;
+  --muted:#55655a;
+  --line:#d3dcd1;
+  --accent:#1d6a43;
+  --accent-ink:#ffffff;
+  --accent-soft:#deede2;
+  --ok:#1d6a43;
+  --ok-soft:#dcefe2;
+  --warn:#8a4f00;
+  --warn-soft:#fbeed3;
+  --crit:#ab2a22;
+  --crit-soft:#fbe4e1;
+  --font-display:"Noto Serif Thai","Thonburi","Leelawadee UI",serif;
+  --font-body:"IBM Plex Sans Thai Looped","Sarabun","Leelawadee UI","Thonburi",Tahoma,sans-serif;
+  --radius:10px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111914; --surface:#19241d; --surface-2:#223027; --ink:#e7eee9; --muted:#9dafa3; --line:#2f3f35;
+    --accent:#6fc493; --accent-ink:#0c1a12; --accent-soft:#1f3729;
+    --ok:#6fc493; --ok-soft:#1f3729; --warn:#e9b45f; --warn-soft:#3a2d12; --crit:#f08a80; --crit-soft:#41201d;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111914; --surface:#19241d; --surface-2:#223027; --ink:#e7eee9; --muted:#9dafa3; --line:#2f3f35;
+  --accent:#6fc493; --accent-ink:#0c1a12; --accent-soft:#1f3729;
+  --ok:#6fc493; --ok-soft:#1f3729; --warn:#e9b45f; --warn-soft:#3a2d12; --crit:#f08a80; --crit-soft:#41201d;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none !important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.65}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+h1,h2,h3{font-family:var(--font-display);font-weight:600;line-height:1.4;margin:0;text-wrap:balance}
+h2{font-size:1.3rem}
+h3{font-size:1.05rem}
+p{margin:0}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+
+.top{background:var(--surface);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.top-in{display:flex;align-items:center;gap:4px 20px;flex-wrap:wrap;padding-top:10px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);padding-bottom:8px}
+.brand svg{width:32px;height:32px;flex:none;color:var(--accent)}
+.brand-text{display:flex;flex-direction:column;line-height:1.3}
+.brand-name{font-family:var(--font-display);font-weight:600;font-size:1.15rem}
+.brand-sub{font-size:.82rem;color:var(--muted)}
+.tabs{display:flex;gap:4px;margin-left:auto;align-self:flex-end}
+.tabs a{display:block;padding:8px 14px 10px;text-decoration:none;color:var(--muted);font-weight:500;border-bottom:3px solid transparent;white-space:nowrap;text-align:center}
+.tabs a:hover{color:var(--ink)}
+.tabs a[aria-current="page"]{color:var(--accent);border-bottom-color:var(--accent)}
+
+main.wrap{padding-top:16px;padding-bottom:24px;display:flex;flex-direction:column;gap:14px}
+section.view{display:flex;flex-direction:column;gap:14px}
+#notices{display:flex;flex-direction:column;gap:8px}
+#notices:empty{display:none}
+.notice{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;justify-content:space-between;padding:10px 14px;border-radius:var(--radius);font-size:.92rem;background:var(--surface-2)}
+.notice.warn{background:var(--warn-soft);color:var(--warn)}
+.notice.crit{background:var(--crit-soft);color:var(--crit)}
+
+button,select,input{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:500;cursor:pointer;text-decoration:none;white-space:nowrap;line-height:1.5}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.small{padding:4px 12px;font-size:.9rem}
+.btn.danger{color:var(--crit)}
+.btn.danger.armed{background:var(--crit);border-color:var(--crit);color:var(--surface)}
+.btn:disabled{opacity:.55;cursor:default}
+input[type="text"],input[type="date"],input[type="search"]{width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-height:46px}
+input:focus-visible{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
+
+.headline{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.count{font-size:1.05rem}
+.count b{font-size:1.7rem;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+.count small{color:var(--muted);font-size:.9rem}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:5px 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:.92rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+
+.roster{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+#rows{list-style:none;margin:0;padding:0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 14px;border-top:1px solid var(--line);align-items:start}
+.row:first-child{border-top:0}
+.row .name{font-weight:600;overflow-wrap:anywhere;font-size:1.02rem}
+.row .line{grid-column:1 / -1;font-size:.93rem;display:flex;gap:2px 14px;flex-wrap:wrap;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.row .line .lab{color:var(--muted)}
+.row .acts{grid-column:1 / -1;display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.row.st-gone{background:color-mix(in srgb,var(--surface-2) 45%,var(--surface))}
+.muted{color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font-size:.84rem;font-weight:500;white-space:nowrap;border:1px solid transparent}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.here{background:var(--ok-soft);color:var(--ok)}
+.pill.soon{border-color:var(--line);color:var(--ink)}
+.pill.soon::before{background:transparent;border:1.5px solid currentColor}
+.pill.gone{background:var(--surface-2);color:var(--muted)}
+.empty{padding:28px 16px;text-align:center;color:var(--muted);display:flex;flex-direction:column;gap:12px;align-items:center}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.form{display:flex;flex-direction:column;gap:14px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fld label{font-size:.92rem;font-weight:500}
+.fld .hint{font-size:.84rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.fld .hint.ok{color:var(--ok)}
+.fld .err{font-size:.86rem;color:var(--crit)}
+.fld.bad input{border-color:var(--crit)}
+.req{color:var(--crit)}
+.check{display:flex;align-items:center;gap:10px;font-weight:500}
+.check input{width:22px;height:22px;accent-color:var(--accent)}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.bar .spacer{flex:1 1 0}
+form[inert]{opacity:.6}
+.formmsg{padding:10px 14px;border-radius:8px;font-size:.92rem}
+.formmsg.warn{background:var(--warn-soft);color:var(--warn)}
+.formmsg.crit{background:var(--crit-soft);color:var(--crit)}
+.formmsg.ok{background:var(--ok-soft);color:var(--ok)}
+.stack{display:flex;flex-direction:column;gap:12px}
+.stack p{max-width:65ch}
+.facts{display:flex;gap:4px 24px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.facts b{font-weight:600}
+.state{display:inline-flex;align-items:center;gap:8px;font-weight:500}
+.state::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.state.ok{color:var(--ok)}
+.state.ok::before{background:var(--ok)}
+.state.warn{color:var(--warn)}
+.state.warn::before{background:var(--warn)}
+ol.steps{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:2px}
+.foot.wrap{padding-bottom:calc(28px + env(safe-area-inset-bottom));color:var(--muted);font-size:.84rem}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:.92rem;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgb(0 0 0 / .2);z-index:10}
+#toast:empty{display:none}
+@media (max-width:560px){
+  .tabs{margin-left:0;width:100%}
+  .tabs a{flex:1 1 auto;padding:8px 8px 10px}
+  .brand{padding-bottom:2px}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="#add">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 2.8c-1.6 2.1-7.2 3.6-7.2 9.3 0 4.5 4 7 7.2 9.4 3.2-2.4 7.2-4.9 7.2-9.4 0-5.7-5.6-7.2-7.2-9.3z" fill="currentColor" opacity=".16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M12 5.5v15M12 10c-1.6.3-3.2 1.3-4.2 2.7M12 10c1.6.3 3.2 1.3 4.2 2.7M12 14.2c-1.1.3-2.1 1-2.8 1.9M12 14.2c1.1.3 2.1 1 2.8 1.9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-text">
+        <span class="brand-name">ทรัพย์สวนพลู</span>
+        <span class="brand-sub">ทะเบียนผู้เข้าพัก</span>
+      </span>
+    </a>
+    <nav class="tabs" aria-label="เมนูหลัก">
+      <a href="#add" data-view="add" id="nav-add">เพิ่มผู้เข้าพัก</a>
+      <a href="#list" data-view="list">รายชื่อ</a>
+      <a href="#backup" data-view="backup">สำรองข้อมูล</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="notices"></div>
+
+  <section class="view" id="view-list" hidden>
+    <div class="headline">
+      <div class="count"><b id="n-here">–</b> คน ค้างอยู่ตอนนี้ <small id="n-all"></small></div>
+      <a class="btn primary" href="#add" id="btn-new">เพิ่มผู้เข้าพัก</a>
+    </div>
+    <input type="search" id="q" placeholder="ค้นชื่อ เลขบัตร หรือทะเบียนรถ" aria-label="ค้นรายชื่อ" autocomplete="off">
+    <div class="tools">
+      <div class="chips" id="chips" role="group" aria-label="กรองรายชื่อ"></div>
+      <div class="bar">
+        <button class="btn small" type="button" id="btn-pdf">บันทึกเป็น PDF</button>
+        <button class="btn small" type="button" id="btn-copy">คัดลอกรายชื่อ</button>
+        <button class="btn small" type="button" id="btn-csv">ส่งออกไฟล์ CSV</button>
+      </div>
+    </div>
+    <div class="roster">
+      <ul id="rows"></ul>
+      <div class="empty" id="list-empty">กำลังเปิดข้อมูล…</div>
+    </div>
+  </section>
+
+  <section class="view" id="view-add">
+    <div class="headline">
+      <h2 id="form-title">เพิ่มผู้เข้าพัก</h2>
+      <a class="btn small" href="#list" id="add-status">ดูรายชื่อ</a>
+    </div>
+    <form class="card form" id="guest-form" novalidate>
+      <div id="form-msg" hidden></div>
+      <div class="fld" data-f="idNo">
+        <label for="f-id">เลขบัตรประชาชน</label>
+        <input type="text" id="f-id" inputmode="numeric" autocomplete="off" maxlength="17" placeholder="13 หลัก">
+        <span class="hint" id="id-hint">เว้นว่างได้ถ้าไม่มีบัตร</span>
+        <span class="err" hidden></span>
+      </div>
+      <div class="fld" data-f="name">
+        <label for="f-name">ชื่อ-นามสกุล <span class="req">*</span></label>
+        <input type="text" id="f-name" autocomplete="off" maxlength="120">
+        <span class="err" hidden></span>
+      </div>
+      <div class="two">
+        <div class="fld" data-f="arrive">
+          <label for="f-arrive">วันเข้า <span class="req">*</span></label>
+          <input type="date" id="f-arrive">
+          <span class="hint" id="h-arrive"></span>
+          <span class="err" hidden></span>
+        </div>
+        <div class="fld" data-f="depart">
+          <label for="f-depart">วันออก</label>
+          <input type="date" id="f-depart">
+          <span class="hint" id="h-depart">เว้นว่างได้ถ้ายังไม่รู้</span>
+          <span class="err" hidden></span>
+        </div>
+      </div>
+      <div class="fld" data-f="plate">
+        <label for="f-plate">ทะเบียนรถ</label>
+        <input type="text" id="f-plate" autocomplete="off" maxlength="40" placeholder="เช่น 1กข 1234 นนทบุรี">
+        <span class="hint">เว้นว่างได้ถ้าไม่ได้นำรถมา</span>
+      </div>
+      <label class="check" id="fld-left" hidden><input type="checkbox" id="f-left"> ออกไปแล้ว</label>
+      <div class="bar">
+        <button class="btn primary" type="submit" id="btn-save">บันทึก</button>
+        <button class="btn" type="button" id="btn-cancel">ล้างฟอร์ม</button>
+        <span class="spacer"></span>
+        <button class="btn danger" type="button" id="btn-delete" hidden>ลบรายการนี้</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="view" id="view-backup" hidden>
+    <h2>สำรองข้อมูล</h2>
+    <div class="card stack">
+      <h3>ข้อมูลในเครื่องนี้</h3>
+      <div class="facts"><span>บันทึกไว้ <b id="b-all">–</b> รายการ</span><span>สำรองล่าสุด <b id="b-last">–</b></span></div>
+      <p>ข้อมูลทั้งหมดเก็บอยู่ในโทรศัพท์เครื่องนี้เท่านั้น ถ้าลบแอป ล้างข้อมูลของเบราว์เซอร์ หรือเครื่องเสีย ข้อมูลจะหายไปด้วย ควรสำรองเป็นไฟล์เป็นระยะ ไฟล์สำรองมีเลขบัตรประชาชนอยู่ข้างใน เก็บและส่งต่ออย่างระวัง</p>
+      <div class="bar">
+        <button class="btn primary" type="button" id="btn-backup">สำรองข้อมูลเป็นไฟล์</button>
+        <button class="btn" type="button" id="btn-restore">นำข้อมูลจากไฟล์สำรองเข้าเครื่อง</button>
+        <input type="file" id="restore-file" accept=".json,application/json,text/plain" hidden>
+      </div>
+      <div id="backup-msg" hidden></div>
+      <div class="bar" id="restore-confirm" hidden>
+        <button class="btn primary" type="button" id="btn-restore-go">นำเข้าข้อมูลนี้</button>
+        <button class="btn" type="button" id="btn-restore-cancel">ไม่นำเข้า</button>
+      </div>
+    </div>
+    <div class="card stack">
+      <h3>ใช้งานโดยไม่ต่ออินเทอร์เน็ต</h3>
+      <span class="state" id="offline-state">กำลังตรวจสอบ…</span>
+      <p id="offline-detail"></p>
+      <div class="bar" id="install-bar" hidden>
+        <button class="btn primary" type="button" id="btn-install">ติดตั้งแอปลงเครื่องนี้</button>
+      </div>
+      <div id="install-help" hidden>
+        <p>วิธีติดตั้งเป็นแอปบนหน้าจอโทรศัพท์</p>
+        <ol class="steps">
+          <li>Android: เปิดหน้านี้ด้วย Chrome แตะเมนู ⋮ แล้วเลือก “ติดตั้งแอป” หรือ “เพิ่มลงในหน้าจอหลัก”</li>
+          <li>iPhone: เปิดหน้านี้ด้วย Safari แตะปุ่มแชร์ แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap foot">ข้อมูลทั้งหมดเก็บอยู่ในเครื่องนี้เท่านั้น ไม่ได้ส่งออกไปที่ใด</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+var $ = function(s, r){ return (r || document).querySelector(s); };
+function h(tag, attrs){
+  var el = document.createElement(tag), k, v;
+  if (attrs) for (k in attrs){
+    v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.slice(0,2) === 'on') el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (var i = 2; i < arguments.length; i++){
+    var kid = arguments[i];
+    if (kid == null || kid === false) continue;
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+
+/* ---------- วันที่ (แสดงเป็น พ.ศ.) ---------- */
+function pad(n){ return String(n).padStart(2,'0'); }
+function todayISO(){ var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
+function parseISO(s){ var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2]-1, +m[3]) : null; }
+var fmtShort = null, fmtFull = null, fmtStamp = null;
+try {
+  fmtShort = new Intl.DateTimeFormat('th-TH-u-ca-buddhist', {day:'numeric', month:'short'});
+  fmtFull = new Intl.DateTimeFormat('th-TH-u-ca-buddhist', {day:'numeric', month:'short', year:'numeric'});
+  fmtStamp = new Intl.DateTimeFormat('th-TH-u-ca-buddhist', {day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'});
+} catch (e) {}
+function thDate(s, full){ var d = parseISO(s); if (!d) return ''; var f = full ? fmtFull : fmtShort; return f ? f.format(d) : s; }
+function nights(a, b){ var x = parseISO(a), y = parseISO(b); return (x && y) ? Math.round((y - x) / 864e5) : null; }
+
+/* ---------- เลขบัตรประชาชน ---------- */
+function idDigits(s){ return String(s || '').replace(/\D/g, ''); }
+function idValid(d){
+  if (!/^\d{13}$/.test(d)) return false;
+  var sum = 0;
+  for (var i = 0; i < 12; i++) sum += Number(d[i]) * (13 - i);
+  return (11 - sum % 11) % 10 === Number(d[12]);
+}
+function idFmt(d){
+  d = idDigits(d);
+  return d.length === 13 ? d[0] + '-' + d.slice(1,5) + '-' + d.slice(5,10) + '-' + d.slice(10,12) + '-' + d[12] : d;
+}
+
+/* ---------- state ---------- */
+var guests = new Map();
+var state = {booted:false, ok:false, q:'', filter:'all', editingId:null, backupAt:null, swReady:false, installEvt:null, view:'list'};
+var idb = null, framed = false, memOnly = false, saving = false, dupAck = false, rowCache = new Map(), idSeq = 0;
+try { framed = window.self !== window.top; } catch (e) { framed = true; }
+var hostSave = null, pdfBusy = false;
+function noFiles(){ return framed && !hostSave; }
+
+var toastTimer = null;
+function toast(msg){ var t = $('#toast'); t.textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.textContent = ''; }, 4500); }
+function errMsg(e){
+  if (e && e.name === 'QuotaExceededError') return 'ที่เก็บข้อมูลในเครื่องเต็ม ลบไฟล์หรือแอปอื่นที่ไม่ใช้ในโทรศัพท์แล้วลองใหม่';
+  return 'บันทึกลงเครื่องไม่ได้ ลองใหม่อีกครั้ง ถ้ายังไม่ได้ให้ปิดแล้วเปิดแอปใหม่';
+}
+function confirmClick(btn, armedLabel, fn){
+  var armed = false, t = null, orig = '';
+  btn.addEventListener('click', function(){
+    if (!armed){
+      armed = true; orig = btn.textContent; btn.textContent = armedLabel; btn.classList.add('armed');
+      t = setTimeout(function(){ armed = false; btn.textContent = orig; btn.classList.remove('armed'); }, 4000);
+      return;
+    }
+    clearTimeout(t); armed = false; btn.textContent = orig; btn.classList.remove('armed');
+    fn(btn);
+  });
+}
+
+/* ---------- ที่เก็บข้อมูลในเครื่อง (IndexedDB) ---------- */
+function idbReq(rq){ return new Promise(function(res, rej){ rq.onsuccess = function(){ res(rq.result); }; rq.onerror = function(){ rej(rq.error); }; }); }
+function idbTx(names, fn){
+  if (!idb) return memOnly ? Promise.resolve() : Promise.reject({name:'InvalidStateError'});
+  return new Promise(function(res, rej){
+    var tx = idb.transaction(names, 'readwrite');
+    tx.oncomplete = function(){ res(); };
+    tx.onerror = tx.onabort = function(){ rej(tx.error || {name:'AbortError'}); };
+    fn(tx);
+  });
+}
+function openLocal(){
+  return new Promise(function(res, rej){
+    var rq;
+    try { rq = indexedDB.open('sapsuanphlu-guests', 1); } catch (e) { rej(e); return; }
+    rq.onupgradeneeded = function(){
+      var d = rq.result;
+      ['guests','meta'].forEach(function(n){ if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); });
+    };
+    rq.onerror = function(){ rej(rq.error); };
+    rq.onsuccess = function(){ res(rq.result); };
+  }).then(async function(d){
+    idb = d;
+    var st = idb.transaction('guests').objectStore('guests');
+    var keys = await idbReq(st.getAllKeys()), vals = await idbReq(st.getAll());
+    keys.forEach(function(k, i){ guests.set(String(k), Object.freeze(vals[i])); });
+    try { state.backupAt = (await idbReq(idb.transaction('meta').objectStore('meta').get('backupAt'))) || null; } catch (e) {}
+  });
+}
+function newId(){ return Date.now().toString(36) + (idSeq++).toString(36) + Math.random().toString(36).slice(2, 8); }
+function putGuest(id, data){
+  var clean = Object.freeze(JSON.parse(JSON.stringify(data)));
+  return idbTx(['guests'], function(tx){ tx.objectStore('guests').put(clean, id); }).then(function(){ guests.set(id, clean); renderAll(); });
+}
+function removeGuest(id){
+  return idbTx(['guests'], function(tx){ tx.objectStore('guests')['delete'](id); }).then(function(){ guests['delete'](id); renderAll(); });
+}
+
+/* ---------- สถานะ ---------- */
+var STATUS = {here:'ค้างอยู่', soon:'ยังไม่ถึง', gone:'ออกแล้ว'};
+function statusOf(g, today){
+  if (g.left || (g.depart && g.depart < today)) return 'gone';
+  if (g.arrive && g.arrive > today) return 'soon';
+  return 'here';
+}
+function stayText(g){
+  var a = thDate(g.arrive, !g.depart);
+  if (!g.depart) return 'เข้า ' + a + ' ยังไม่ระบุวันออก';
+  var n = nights(g.arrive, g.depart);
+  return a + ' – ' + thDate(g.depart, true) + (n != null && n >= 0 ? '  (' + (n === 0 ? 'ไม่ค้างคืน' : n + ' คืน') + ')' : '');
+}
+
+/* ---------- แสดงผล ---------- */
+function renderNotices(){
+  var box = $('#notices'), items = [];
+  if (framed && state.booted) items.push(h('div', {class:'notice'}, 'หน้านี้เป็นตัวอย่างสำหรับดูหน้าตาและลองกด' +
+    (memOnly ? ' ข้อมูลที่กรอกจะหายเมื่อปิดหน้า' : '') +
+    (hostSave ? ' การติดตั้งลงเครื่องทำได้เมื่อเปิดจากลิงก์ของแอปจริง' : ' การบันทึกไฟล์และการติดตั้งลงเครื่องทำได้เมื่อเปิดจากลิงก์ของแอปจริง')));
+  if (state.booted && !state.ok){
+    items.push(h('div', {class:'notice crit'}, 'เปิดที่เก็บข้อมูลในเครื่องไม่ได้ จึงยังบันทึกไม่ได้ ถ้าเปิดอยู่ในโหมดไม่ระบุตัวตน ให้เปิดในหน้าต่างปกติ หรือเปิดจากไอคอนแอปบนหน้าจอ'));
+  } else if (state.ok && !framed && state.view === 'list' && guests.size > 0){
+    var days = state.backupAt ? (Date.now() - new Date(state.backupAt).getTime()) / 864e5 : Infinity;
+    if (days > 7) items.push(h('div', {class:'notice warn'},
+      h('span', null, state.backupAt ? 'ไม่ได้สำรองข้อมูลมาเกิน 7 วันแล้ว ข้อมูลมีอยู่ในเครื่องนี้ที่เดียว' : 'ยังไม่เคยสำรองข้อมูล ข้อมูลมีอยู่ในเครื่องนี้ที่เดียว'),
+      h('a', {class:'btn small', href:'#backup'}, 'ไปหน้าสำรองข้อมูล')));
+  }
+  var sig = items.map(function(x){ return x.textContent; }).join('|');
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig; box.textContent = '';
+  items.forEach(function(x){ box.append(x); });
+}
+function allGuests(){
+  var out = [];
+  guests.forEach(function(g, id){ out.push({id:id, g:g}); });
+  out.sort(function(a, b){
+    return String(b.g.arrive || '').localeCompare(String(a.g.arrive || '')) || String(b.g.createdAt || '').localeCompare(String(a.g.createdAt || ''));
+  });
+  return out;
+}
+function visible(today){
+  var q = state.q.trim().toLowerCase(), qd = q.replace(/[\s-]/g, ''), qn = idDigits(q);
+  return allGuests().filter(function(x){
+    if (state.filter !== 'all' && statusOf(x.g, today) !== state.filter) return false;
+    if (!q) return true;
+    return String(x.g.name || '').toLowerCase().indexOf(q) !== -1 ||
+      (qn.length >= 3 && String(x.g.idNo || '').indexOf(qn) !== -1) ||
+      String(x.g.plate || '').toLowerCase().replace(/[\s-]/g, '').indexOf(qd) !== -1;
+  });
+}
+function buildRow(id, g, st){
+  var acts = h('div', {class:'acts'});
+  if (st === 'here') acts.append(h('button', {class:'btn small', type:'button', onclick:function(e){ markLeft(id, e.currentTarget); }}, 'บันทึกออกวันนี้'));
+  acts.append(h('button', {class:'btn small', type:'button', onclick:function(){ startEdit(id); }}, 'แก้ไข'));
+  return h('li', {class:'row st-' + st},
+    h('div', {class:'name'}, g.name || 'ไม่มีชื่อ'),
+    h('span', {class:'pill ' + st}, STATUS[st]),
+    h('div', {class:'line'},
+      h('span', null, h('span', {class:'lab'}, 'บัตร '), g.idNo ? idFmt(g.idNo) : h('span', {class:'muted'}, 'ไม่มีเลขบัตร')),
+      h('span', null, h('span', {class:'lab'}, 'รถ '), g.plate ? String(g.plate) : h('span', {class:'muted'}, 'ไม่มี'))),
+    h('div', {class:'line'}, h('span', null, stayText(g))),
+    acts);
+}
+function renderList(){
+  var today = todayISO(), counts = {all:0, here:0, soon:0, gone:0};
+  guests.forEach(function(g){ counts.all++; counts[statusOf(g, today)]++; });
+  $('#n-here').textContent = state.ok ? counts.here : '–';
+  $('#n-all').textContent = state.ok && counts.all ? ' จากที่บันทึกไว้ทั้งหมด ' + counts.all + ' รายการ' : '';
+  $('#add-status').textContent = state.ok && counts.all ? 'ดูรายชื่อ · ค้างอยู่ ' + counts.here + ' คน' : 'ดูรายชื่อ';
+
+  var box = $('#chips'), defs = [['all','ทั้งหมด'], ['here','ค้างอยู่'], ['soon','ยังไม่ถึง'], ['gone','ออกแล้ว']];
+  if (!box.childNodes.length) defs.forEach(function(d){
+    box.append(h('button', {class:'chip', type:'button', onclick:function(){ state.filter = d[0]; renderList(); }}));
+  });
+  Array.prototype.forEach.call(box.children, function(b, i){
+    var label = defs[i][1] + ' ' + counts[defs[i][0]];
+    if (b.textContent !== label) b.textContent = label;
+    b.setAttribute('aria-pressed', String(state.filter === defs[i][0]));
+  });
+
+  var ul = $('#rows'), rows = visible(today);
+  var els = rows.map(function(x){
+    var st = statusOf(x.g, today), c = rowCache.get(x.id);
+    if (!c || c.g !== x.g || c.st !== st){ c = {g:x.g, st:st, el:buildRow(x.id, x.g, st)}; rowCache.set(x.id, c); }
+    return c.el;
+  });
+  rowCache.forEach(function(c, id){ if (!guests.has(id)) rowCache['delete'](id); });
+  els.forEach(function(el, i){ if (ul.children[i] !== el) ul.insertBefore(el, ul.children[i] || null); });
+  while (ul.children.length > els.length) ul.lastElementChild.remove();
+
+  var empty = $('#list-empty'), msg = null, action = null;
+  if (!state.booted) msg = 'กำลังเปิดข้อมูล…';
+  else if (!state.ok) msg = 'ยังแสดงรายชื่อไม่ได้ เพราะเปิดที่เก็บข้อมูลในเครื่องไม่ได้';
+  else if (!guests.size){ msg = 'ยังไม่มีรายชื่อผู้เข้าพัก'; action = h('a', {class:'btn primary', href:'#add'}, 'เพิ่มคนแรก'); }
+  else if (!rows.length) msg = 'ไม่พบรายชื่อที่ตรงกับคำค้นหรือตัวกรองที่เลือก';
+  empty.textContent = ''; empty.hidden = !msg;
+  if (msg){ empty.append(h('span', null, msg)); if (action) empty.append(action); }
+  $('#btn-copy').disabled = !rows.length;
+  $('#btn-csv').disabled = noFiles() || !rows.length;
+  $('#btn-pdf').disabled = noFiles() || !rows.length || pdfBusy;
+}
+function markLeft(id, btn){
+  var g = guests.get(id); if (!g || btn.disabled) return;
+  btn.disabled = true;
+  var now = new Date().toISOString();
+  putGuest(id, Object.assign({}, g, {depart:todayISO(), left:true, updatedAt:now})).then(function(){
+    toast('บันทึก ' + (g.name || '') + ' ออกแล้ว');
+  }, function(e){ btn.disabled = false; toast(errMsg(e)); });
+}
+
+/* ---------- ส่งออก ---------- */
+function exportRows(){
+  var today = todayISO();
+  var head = ['ลำดับ','ชื่อ-นามสกุล','เลขบัตรประชาชน','วันเข้า','วันออก','จำนวนคืน','ทะเบียนรถ','สถานะ'];
+  return [head].concat(visible(today).map(function(x, i){
+    var g = x.g, n = nights(g.arrive, g.depart);
+    return [i + 1, g.name, g.idNo ? idFmt(g.idNo) : '', thDate(g.arrive, true), thDate(g.depart, true), n != null && n >= 0 ? n : '', g.plate, STATUS[statusOf(g, today)]];
+  }));
+}
+function cellText(v){ return v == null ? '' : String(v).replace(/\s+/g, ' ').trim(); }
+function csvCell(v){
+  var s = cellText(v);
+  if (/^[=+\-@]/.test(s)) s = "'" + s;
+  return /[",]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function copyList(){
+  var text = exportRows().map(function(r){ return r.map(cellText).join('\t'); }).join('\n');
+  try {
+    navigator.clipboard.writeText(text).then(function(){ toast('คัดลอกรายชื่อแล้ว'); }, function(){ toast('คัดลอกไม่ได้ในหน้าต่างนี้'); });
+  } catch (e) { toast('คัดลอกไม่ได้ในหน้าต่างนี้'); }
+}
+function saveFile(name, data, mime){
+  var blob = data instanceof Blob ? data : new Blob([data], {type:mime});
+  if (hostSave) return hostSave.save({filename:name, data:blob}).then(function(){ return 'saved'; }, function(e){
+    if (e && e.code === 'declined') return 'cancelled';
+    toast('บันทึกไฟล์ไม่ได้ในหน้าต่างนี้');
+    return 'cancelled';
+  });
+  var viaLink = function(){
+    var a = document.createElement('a'), url = URL.createObjectURL(blob);
+    a.href = url; a.download = name; a.style.display = 'none';
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+    return 'saved';
+  };
+  var touch = false;
+  try { touch = window.matchMedia('(pointer: coarse)').matches; } catch (e) {}
+  if (touch && navigator.canShare && typeof File === 'function'){
+    try {
+      var file = new File([blob], name, {type:mime});
+      if (navigator.canShare({files:[file]})){
+        return navigator.share({files:[file], title:name}).then(function(){ return 'shared'; }, function(e){
+          if (e && e.name === 'AbortError') return 'cancelled';
+          return viaLink();
+        });
+      }
+    } catch (e) {}
+  }
+  return Promise.resolve(viaLink());
+}
+function downloadCsv(){
+  var csv = '﻿' + exportRows().map(function(r){ return r.map(csvCell).join(','); }).join('\r\n');
+  saveFile('sapsuanphlu-guests-' + todayISO() + '.csv', csv, 'text/csv').then(function(how){
+    if (how === 'saved') toast('ส่งออกไฟล์ CSV แล้ว ดูได้ในโฟลเดอร์ดาวน์โหลดของเครื่อง');
+    else if (how === 'shared') toast('ส่งไฟล์รายชื่อแล้ว');
+  });
+}
+
+/* ---------- PDF สำหรับพิมพ์เก็บ ---------- */
+var PW = 595.28, PH = 841.89, PM = 40, PK = 2.6;
+var SANS = '"IBM Plex Sans Thai Looped","Sarabun","Leelawadee UI","Thonburi",Tahoma,sans-serif';
+var SERIF = '"Noto Serif Thai","Thonburi","Leelawadee UI",serif';
+var PCOLS = [
+  {t:'ที่', w:30, right:true}, {t:'ชื่อ-นามสกุล', w:146}, {t:'เลขบัตรประชาชน', w:108},
+  {t:'วันเข้า', w:68}, {t:'วันออก', w:68}, {t:'ทะเบียนรถ', w:95}
+];
+function wrap2(ctx, text, maxW){
+  text = cellText(text);
+  if (!text || ctx.measureText(text).width <= maxW) return [text];
+  var words = text.split(' '), l1 = '', i = 0;
+  for (; i < words.length; i++){
+    var t = l1 ? l1 + ' ' + words[i] : words[i];
+    if (l1 && ctx.measureText(t).width > maxW) break;
+    l1 = t;
+  }
+  var rest = words.slice(i).join(' ');
+  return rest ? [l1, rest] : [l1];
+}
+function pdfPages(ctx){
+  var today = todayISO();
+  var list = visible(today).slice().sort(function(a, b){
+    return String(a.g.arrive || '').localeCompare(String(b.g.arrive || '')) || String(a.g.createdAt || '').localeCompare(String(b.g.createdAt || ''));
+  });
+  ctx.font = '400 9.5px ' + SANS;
+  var rows = list.map(function(x, i){
+    var g = x.g, vals = [i + 1, g.name, g.idNo ? idFmt(g.idNo) : '–', thDate(g.arrive, true), g.depart ? thDate(g.depart, true) : '–', g.plate || '–'];
+    var cells = vals.map(function(v, c){ return wrap2(ctx, v, PCOLS[c].w - 10); });
+    return {cells:cells, h:cells.some(function(c){ return c.length > 1; }) ? 32 : 20};
+  });
+  var pages = [[]], y = 104, limit = PH - 56;
+  rows.forEach(function(r){
+    if (y + r.h > limit && pages[pages.length - 1].length){ pages.push([]); y = 104; }
+    pages[pages.length - 1].push(r); y += r.h;
+  });
+  return {pages:pages, count:rows.length};
+}
+function drawPdfPage(ctx, rows, pageNo, pageCount, info){
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, PW, PH);
+  ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#111111';
+  ctx.font = '600 15px ' + SERIF; ctx.textAlign = 'left';
+  ctx.fillText('ทะเบียนผู้เข้าพัก ทรัพย์สวนพลู', PM, 54);
+  ctx.font = '400 9px ' + SANS; ctx.fillStyle = '#444444';
+  ctx.fillText(info, PM, 72, PW - PM * 2);
+  var x, y = 84;
+  ctx.fillStyle = '#e6ebe4'; ctx.fillRect(PM, y, PW - PM * 2, 20);
+  ctx.fillStyle = '#111111'; ctx.font = '600 9.5px ' + SANS;
+  x = PM;
+  PCOLS.forEach(function(c){
+    ctx.textAlign = c.right ? 'right' : 'left';
+    ctx.fillText(c.t, c.right ? x + c.w - 5 : x + 5, y + 13.5, c.w - 10);
+    x += c.w;
+  });
+  y += 20;
+  ctx.strokeStyle = '#9aa39b'; ctx.lineWidth = 0.5;
+  ctx.font = '400 9.5px ' + SANS;
+  rows.forEach(function(r){
+    x = PM;
+    r.cells.forEach(function(lines, c){
+      var col = PCOLS[c];
+      ctx.textAlign = col.right ? 'right' : 'left';
+      lines.forEach(function(t, li){ ctx.fillText(t, col.right ? x + col.w - 5 : x + 5, y + 13.5 + li * 12, col.w - 10); });
+      x += col.w;
+    });
+    y += r.h;
+    ctx.beginPath(); ctx.moveTo(PM, y); ctx.lineTo(PW - PM, y); ctx.stroke();
+  });
+  ctx.font = '400 8.5px ' + SANS; ctx.fillStyle = '#444444';
+  ctx.textAlign = 'left'; ctx.fillText('ทะเบียนผู้เข้าพัก ทรัพย์สวนพลู', PM, PH - 30);
+  ctx.textAlign = 'right'; ctx.fillText('หน้า ' + pageNo + ' / ' + pageCount, PW - PM, PH - 30);
+}
+function buildPdf(images){
+  var enc = new TextEncoder(), parts = [], offsets = [], pos = 0, i;
+  var push = function(x){ var b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); pos += b.length; };
+  var obj = function(n, body){ offsets[n] = pos; push(n + ' 0 obj\n'); body(); push('\nendobj\n'); };
+  push('%PDF-1.4\n'); push(new Uint8Array([37, 226, 227, 207, 211, 10]));
+  obj(1, function(){ push('<< /Type /Catalog /Pages 2 0 R >>'); });
+  obj(2, function(){ push('<< /Type /Pages /Kids [' + images.map(function(_, k){ return (3 + k * 3) + ' 0 R'; }).join(' ') + '] /Count ' + images.length + ' >>'); });
+  images.forEach(function(im, k){
+    var pg = 3 + k * 3, content = 'q ' + PW + ' 0 0 ' + PH + ' 0 0 cm /Im0 Do Q';
+    obj(pg, function(){ push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /XObject << /Im0 ' + (pg + 2) + ' 0 R >> >> /Contents ' + (pg + 1) + ' 0 R >>'); });
+    obj(pg + 1, function(){ push('<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream'); });
+    obj(pg + 2, function(){
+      push('<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.bytes.length + ' >>\nstream\n');
+      push(im.bytes); push('\nendstream');
+    });
+  });
+  var total = 3 + images.length * 3, xref = pos;
+  push('xref\n0 ' + total + '\n0000000000 65535 f \n');
+  for (i = 1; i < total; i++) push(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+  push('trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+  return new Blob(parts, {type:'application/pdf'});
+}
+async function makePdf(){
+  try {
+    await Promise.all([document.fonts.load('400 10px "IBM Plex Sans Thai Looped"', 'กa1'), document.fonts.load('600 10px "IBM Plex Sans Thai Looped"', 'กa1'), document.fonts.load('600 10px "Noto Serif Thai"', 'กa1')]);
+  } catch (e) {}
+  var canvas = document.createElement('canvas');
+  canvas.width = Math.round(PW * PK); canvas.height = Math.round(PH * PK);
+  var ctx = canvas.getContext('2d');
+  ctx.setTransform(PK, 0, 0, PK, 0, 0);
+  var plan = pdfPages(ctx), filterName = {all:'ทั้งหมด', here:'ค้างอยู่', soon:'ยังไม่ถึง', gone:'ออกแล้ว'}[state.filter];
+  var info = 'รายการ: ' + filterName + (state.q.trim() ? ' (ค้นคำว่า ' + state.q.trim() + ')' : '') + '   จำนวน ' + plan.count + ' รายการ   จัดทำเมื่อ ' + fmtWhen(new Date().toISOString());
+  var images = [];
+  for (var i = 0; i < plan.pages.length; i++){
+    drawPdfPage(ctx, plan.pages[i], i + 1, plan.pages.length, info);
+    var blob = await new Promise(function(res){ canvas.toBlob(res, 'image/jpeg', 0.85); });
+    if (!blob) throw new Error('image');
+    images.push({bytes:new Uint8Array(await blob.arrayBuffer()), w:canvas.width, h:canvas.height});
+  }
+  canvas.width = canvas.height = 0;
+  return buildPdf(images);
+}
+function downloadPdf(){
+  if (pdfBusy) return;
+  pdfBusy = true; renderList();
+  makePdf().then(function(blob){
+    return saveFile('sapsuanphlu-guests-' + todayISO() + '.pdf', blob, 'application/pdf');
+  }).then(function(how){
+    if (how === 'saved') toast(hostSave ? 'บันทึกไฟล์ PDF แล้ว' : 'บันทึกไฟล์ PDF แล้ว ดูได้ในโฟลเดอร์ดาวน์โหลดของเครื่อง');
+    else if (how === 'shared') toast('ส่งไฟล์ PDF แล้ว');
+  }, function(){ toast('สร้างไฟล์ PDF ไม่ได้ ลองใหม่อีกครั้ง'); }).then(function(){ pdfBusy = false; renderList(); });
+}
+
+/* ---------- ฟอร์ม ---------- */
+var F = {id:$('#f-id'), name:$('#f-name'), arrive:$('#f-arrive'), depart:$('#f-depart'), plate:$('#f-plate'), left:$('#f-left')};
+var form = $('#guest-form');
+function fieldErr(key, msg){
+  var fld = form.querySelector('.fld[data-f="' + key + '"]'), e = fld.querySelector('.err');
+  fld.classList.toggle('bad', !!msg);
+  e.textContent = msg || ''; e.hidden = !msg;
+}
+function formMsg(sel, kind, text){
+  var box = $(sel);
+  if (!text){ box.hidden = true; box.textContent = ''; box.className = ''; return; }
+  box.className = 'formmsg ' + kind; box.textContent = text; box.hidden = false;
+}
+function dateHints(){
+  $('#h-arrive').textContent = thDate(F.arrive.value, true);
+  $('#h-depart').textContent = F.depart.value ? thDate(F.depart.value, true) : 'เว้นว่างได้ถ้ายังไม่รู้';
+}
+function idHint(){
+  var d = idDigits(F.id.value), hint = $('#id-hint');
+  hint.className = 'hint';
+  if (!d){ hint.textContent = 'เว้นว่างได้ถ้าไม่มีบัตร'; return; }
+  if (d.length < 13){ hint.textContent = 'กรอกแล้ว ' + d.length + ' จาก 13 หลัก'; return; }
+  if (!idValid(d)){ hint.textContent = 'ครบ 13 หลักแล้ว แต่เลขไม่ตรงตามรูปแบบบัตรประชาชน ตรวจอีกครั้ง'; return; }
+  hint.className = 'hint ok'; hint.textContent = 'เลขบัตรถูกต้อง';
+  if (state.editingId) return;
+  var prev = allGuests().find(function(x){ return x.g.idNo === d; });
+  if (prev){
+    if (!F.name.value.trim()) F.name.value = prev.g.name || '';
+    if (!F.plate.value.trim()) F.plate.value = prev.g.plate || '';
+    hint.textContent = 'เลขบัตรถูกต้อง เคยมาพักเมื่อ ' + thDate(prev.g.arrive, true) + ' เติมชื่อและทะเบียนรถจากครั้งก่อนให้แล้ว';
+  }
+}
+function resetForm(){
+  state.editingId = null; dupAck = false;
+  form.reset();
+  ['idNo','name','arrive','depart'].forEach(function(k){ fieldErr(k, ''); });
+  formMsg('#form-msg', '', '');
+  F.arrive.value = todayISO();
+  $('#form-title').textContent = 'เพิ่มผู้เข้าพัก';
+  $('#btn-save').textContent = 'บันทึก'; $('#btn-cancel').textContent = 'ล้างฟอร์ม';
+  $('#fld-left').hidden = true; $('#btn-delete').hidden = true;
+  dateHints(); idHint();
+}
+function startEdit(id){
+  var g = guests.get(id); if (!g) return;
+  resetForm();
+  state.editingId = id;
+  F.id.value = g.idNo ? idFmt(g.idNo) : ''; F.name.value = g.name || '';
+  F.arrive.value = g.arrive || ''; F.depart.value = g.depart || ''; F.plate.value = g.plate || '';
+  F.left.checked = !!g.left;
+  $('#form-title').textContent = 'แก้ไขข้อมูล ' + (g.name || '');
+  $('#btn-save').textContent = 'บันทึกการแก้ไข'; $('#btn-cancel').textContent = 'ยกเลิก';
+  $('#fld-left').hidden = false; $('#btn-delete').hidden = false;
+  dateHints(); idHint();
+  if (location.hash !== '#add') location.hash = 'add'; else route();
+}
+function save(ev){
+  ev.preventDefault();
+  if (saving || !state.ok) return;
+  var v = {
+    idNo:idDigits(F.id.value), name:F.name.value.trim().replace(/\s+/g, ' '),
+    arrive:F.arrive.value, depart:F.depart.value, plate:F.plate.value.trim().replace(/\s+/g, ' ')
+  };
+  var first = null, set = function(key, msg, el){ fieldErr(key, msg); if (msg && !first) first = el; };
+  set('idNo', !v.idNo ? '' : (v.idNo.length !== 13 ? 'เลขบัตรประชาชนต้องมี 13 หลัก ตอนนี้มี ' + v.idNo.length + ' หลัก' : (idValid(v.idNo) ? '' : 'เลขบัตรไม่ตรงตามรูปแบบบัตรประชาชน ตรวจตัวเลขอีกครั้ง')), F.id);
+  set('name', v.name.length >= 2 ? '' : 'กรอกชื่อ-นามสกุล', F.name);
+  set('arrive', v.arrive ? '' : 'เลือกวันเข้า', F.arrive);
+  set('depart', v.depart && v.arrive && v.depart < v.arrive ? 'วันออกต้องไม่ก่อนวันเข้า' : '', F.depart);
+  if (first){ first.focus(); return; }
+
+  var editing = state.editingId, today = todayISO();
+  if (!editing && !dupAck){
+    var dup = allGuests().find(function(x){
+      var same = v.idNo ? x.g.idNo === v.idNo : String(x.g.name || '').toLowerCase() === v.name.toLowerCase();
+      return same && statusOf(x.g, today) !== 'gone';
+    });
+    if (dup){
+      dupAck = true;
+      formMsg('#form-msg', 'warn', (dup.g.name || 'คนนี้') + ' มีชื่ออยู่ในรายการที่ยังไม่ออก (เข้า ' + thDate(dup.g.arrive, true) + ') ถ้าต้องการบันทึกเพิ่มอีกรายการ กดบันทึกอีกครั้ง');
+      $('#btn-save').textContent = 'ยืนยันบันทึก';
+      $('#form-msg').scrollIntoView({block:'nearest'});
+      return;
+    }
+  }
+  var now = new Date().toISOString(), btn = $('#btn-save'), id, data;
+  if (editing){
+    id = editing;
+    data = Object.assign({}, guests.get(editing) || {}, v, {left:F.left.checked, updatedAt:now});
+    if (data.left && !data.depart) data.depart = today;
+  } else {
+    id = newId();
+    data = Object.assign({}, v, {left:false, createdAt:now, updatedAt:now});
+  }
+  saving = true; btn.disabled = true;
+  putGuest(id, data).then(function(){
+    saving = false; btn.disabled = false;
+    resetForm();
+    if (editing){ toast('บันทึกการแก้ไข ' + v.name + ' แล้ว'); location.hash = 'list'; }
+    else { formMsg('#form-msg', 'ok', 'บันทึก ' + v.name + ' แล้ว กรอกคนถัดไปได้เลย'); window.scrollTo(0, 0); }
+  }, function(e){
+    saving = false; btn.disabled = false;
+    formMsg('#form-msg', 'crit', errMsg(e));
+    $('#form-msg').scrollIntoView({block:'nearest'});
+  });
+}
+function del(btn){
+  var id = state.editingId, g = id && guests.get(id); if (!id) return;
+  btn.disabled = true;
+  removeGuest(id).then(function(){
+    btn.disabled = false; resetForm(); toast('ลบ ' + ((g && g.name) || 'รายการ') + ' แล้ว'); location.hash = 'list';
+  }, function(e){ btn.disabled = false; formMsg('#form-msg', 'crit', errMsg(e)); });
+}
+
+/* ---------- สำรองและนำข้อมูลกลับ ---------- */
+var pendingRestore = null;
+function fmtWhen(iso){
+  var d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d)) return 'ยังไม่เคย';
+  return fmtStamp ? fmtStamp.format(d) : iso;
+}
+function renderBackup(){
+  $('#b-all').textContent = state.ok ? guests.size : '–';
+  $('#b-last').textContent = state.ok ? fmtWhen(state.backupAt) : '–';
+  $('#btn-backup').disabled = noFiles() || !state.ok || !guests.size;
+  $('#btn-restore').disabled = !state.ok;
+  var st = $('#offline-state'), detail = $('#offline-detail'), standalone = false;
+  try { standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) {}
+  if (framed){
+    st.className = 'state warn'; st.textContent = 'หน้าตัวอย่าง ยังไม่ใช่แอปที่ติดตั้งในเครื่อง';
+    detail.textContent = 'เปิดจากลิงก์ของแอปจริงเพื่อเก็บตัวแอปไว้ในเครื่องและติดตั้ง';
+  } else if (location.protocol === 'file:'){
+    st.className = 'state ok'; st.textContent = 'เปิดจากไฟล์ในเครื่อง ใช้ได้โดยไม่ต่ออินเทอร์เน็ต';
+    detail.textContent = 'ข้อมูลผูกกับไฟล์นี้ในตำแหน่งนี้ อย่าย้ายหรือเปลี่ยนชื่อไฟล์';
+  } else if (state.swReady){
+    st.className = 'state ok'; st.textContent = 'พร้อมใช้งานโดยไม่ต่ออินเทอร์เน็ต';
+    detail.textContent = standalone ? 'ติดตั้งเป็นแอปในเครื่องนี้แล้ว' : 'ตัวแอปถูกเก็บไว้ในเครื่องแล้ว เปิดครั้งต่อไปได้แม้ไม่มีสัญญาณ ติดตั้งเป็นแอปเพื่อให้เปิดจากหน้าจอโทรศัพท์ได้เลย';
+  } else {
+    st.className = 'state warn'; st.textContent = 'ยังไม่ได้เก็บตัวแอปไว้ในเครื่อง';
+    detail.textContent = 'เปิดหน้านี้ค้างไว้สักครู่ขณะที่ยังมีอินเทอร์เน็ต เมื่อสถานะเปลี่ยนเป็นพร้อมใช้งานแล้วจึงนำเครื่องไปใช้ที่ไม่มีสัญญาณได้';
+  }
+  $('#install-bar').hidden = !state.installEvt || standalone;
+  $('#install-help').hidden = framed || standalone || !!state.installEvt || location.protocol === 'file:';
+}
+function backupNow(){
+  var now = new Date().toISOString(), list = [];
+  guests.forEach(function(g, id){ list.push(Object.assign({id:id}, g)); });
+  var payload = {app:'sapsuanphlu-guests', format:1, exportedAt:now, guests:list};
+  saveFile('sapsuanphlu-backup-' + todayISO() + '.json', JSON.stringify(payload, null, 1), 'application/json').then(function(how){
+    if (how === 'cancelled') return;
+    state.backupAt = now;
+    idbTx(['meta'], function(tx){ tx.objectStore('meta').put(now, 'backupAt'); }).catch(function(){});
+    formMsg('#backup-msg', 'ok', how === 'shared' ? 'ส่งไฟล์สำรองแล้ว' : 'สร้างไฟล์สำรองแล้ว ดูได้ในโฟลเดอร์ดาวน์โหลดของเครื่อง เก็บไฟล์นี้ไว้นอกโทรศัพท์ด้วยเมื่อมีโอกาส');
+    renderBackup(); renderNotices();
+  });
+}
+var ID_OK = /^[A-Za-z0-9_.~:@+-]{1,200}$/;
+function readRestore(file){
+  pendingRestore = null; $('#restore-confirm').hidden = true;
+  if (!file) return;
+  if (file.size > 20 * 1024 * 1024){ formMsg('#backup-msg', 'crit', 'ไฟล์ใหญ่เกินไป ไม่ใช่ไฟล์สำรองของแอปนี้'); return; }
+  file.text().then(function(text){
+    var data = JSON.parse(text);
+    if (!data || data.app !== 'sapsuanphlu-guests' || !Array.isArray(data.guests)) throw new Error('shape');
+    var str = function(x, max){ return typeof x === 'string' ? x.slice(0, max) : ''; };
+    var day = function(x){ return typeof x === 'string' && parseISO(x) ? x : ''; };
+    pendingRestore = data.guests.filter(function(d){ return d && typeof d === 'object' && typeof d.id === 'string' && ID_OK.test(d.id); }).map(function(d){
+      return [d.id, Object.freeze({idNo:idDigits(str(d.idNo, 20)), name:str(d.name, 120), arrive:day(d.arrive), depart:day(d.depart), plate:str(d.plate, 40), left:d.left === true, createdAt:str(d.createdAt, 40), updatedAt:str(d.updatedAt, 40)})];
+    });
+    formMsg('#backup-msg', 'warn', 'ไฟล์นี้สำรองเมื่อ ' + fmtWhen(data.exportedAt) + ' มี ' + pendingRestore.length + ' รายการ เมื่อนำเข้า รายการที่ตรงกับในเครื่องจะถูกแทนด้วยข้อมูลจากไฟล์ รายการอื่นในเครื่องยังอยู่ครบ');
+    $('#restore-confirm').hidden = false;
+  }).catch(function(){
+    formMsg('#backup-msg', 'crit', 'อ่านไฟล์นี้ไม่ได้ เลือกไฟล์สำรองที่สร้างจากแอปนี้ (ชื่อขึ้นต้นด้วย sapsuanphlu-backup)');
+  });
+}
+function doRestore(){
+  var list = pendingRestore; if (!list) return;
+  var btn = $('#btn-restore-go'); btn.disabled = true;
+  idbTx(['guests'], function(tx){ list.forEach(function(e){ tx.objectStore('guests').put(e[1], e[0]); }); }).then(function(){
+    list.forEach(function(e){ guests.set(e[0], e[1]); });
+    pendingRestore = null; btn.disabled = false; $('#restore-confirm').hidden = true;
+    formMsg('#backup-msg', 'ok', 'นำเข้าข้อมูลแล้ว ' + list.length + ' รายการ');
+    renderAll();
+  }, function(e){ btn.disabled = false; formMsg('#backup-msg', 'crit', errMsg(e)); });
+}
+
+/* ---------- หน้า ---------- */
+var VIEWS = ['list','add','backup'];
+function route(){
+  var name = (location.hash || '').replace('#', '');
+  if (VIEWS.indexOf(name) === -1) name = 'add';
+  state.view = name;
+  VIEWS.forEach(function(v){ $('#view-' + v).hidden = v !== name; });
+  document.querySelectorAll('.tabs a').forEach(function(a){
+    if (a.dataset.view === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  renderNotices();
+  renderList();
+}
+function renderAll(){ renderNotices(); renderList(); renderBackup(); form.inert = !state.ok; }
+
+window.addEventListener('hashchange', route);
+$('#q').addEventListener('input', function(e){ state.q = e.target.value; renderList(); });
+$('#btn-copy').addEventListener('click', copyList);
+$('#btn-csv').addEventListener('click', downloadCsv);
+$('#btn-pdf').addEventListener('click', downloadPdf);
+$('#nav-add').addEventListener('click', function(){ if (state.editingId) resetForm(); });
+$('#btn-new').addEventListener('click', function(){ if (state.editingId) resetForm(); });
+form.addEventListener('submit', save);
+form.addEventListener('input', function(e){
+  if (dupAck && !state.editingId){ dupAck = false; $('#btn-save').textContent = 'บันทึก'; formMsg('#form-msg', '', ''); }
+  if (e.target === F.id) idHint();
+  if (e.target === F.arrive || e.target === F.depart) dateHints();
+});
+F.id.addEventListener('blur', function(){ var d = idDigits(F.id.value); if (d.length === 13) F.id.value = idFmt(d); });
+$('#btn-cancel').addEventListener('click', function(){ var wasEdit = !!state.editingId; resetForm(); if (wasEdit) location.hash = 'list'; else window.scrollTo(0, 0); });
+confirmClick($('#btn-delete'), 'กดอีกครั้งเพื่อยืนยันลบ', del);
+$('#btn-backup').addEventListener('click', backupNow);
+$('#btn-restore').addEventListener('click', function(){ $('#restore-file').value = ''; $('#restore-file').click(); });
+$('#restore-file').addEventListener('change', function(e){ readRestore(e.target.files && e.target.files[0]); });
+$('#btn-restore-go').addEventListener('click', doRestore);
+$('#btn-restore-cancel').addEventListener('click', function(){ pendingRestore = null; $('#restore-confirm').hidden = true; formMsg('#backup-msg', '', ''); });
+window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); state.installEvt = e; renderBackup(); });
+window.addEventListener('appinstalled', function(){ state.installEvt = null; renderBackup(); toast('ติดตั้งแอปแล้ว เปิดได้จากหน้าจอโทรศัพท์'); });
+$('#btn-install').addEventListener('click', function(){
+  var e = state.installEvt; if (!e) return;
+  e.prompt();
+  if (e.userChoice) e.userChoice.then(function(){ state.installEvt = null; renderBackup(); }, function(){});
+});
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) renderList(); });
+
+route();
+resetForm();
+renderAll();
+if (framed && window.claude && typeof window.claude.use === 'function'){
+  window.claude.use('downloads').then(function(d){ hostSave = d || null; renderAll(); }, function(){});
+}
+(async function(){
+  try { await openLocal(); state.ok = true; }
+  catch (e) { if (framed){ memOnly = true; state.ok = true; } }
+  state.booted = true;
+  renderAll();
+  try { if (state.ok && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){}); } catch (e) {}
+})();
+if (!framed && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+  navigator.serviceWorker.register('sw.js').catch(function(){});
+  navigator.serviceWorker.ready.then(function(){ state.swReady = true; renderBackup(); }, function(){});
+}
+})();
+</script>
+</body>
+</html>
