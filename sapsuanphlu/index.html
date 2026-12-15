@@ -100,8 +100,7 @@ button,select,input{font:inherit;color:inherit}
 .btn.danger.armed{background:var(--crit);border-color:var(--crit);color:var(--surface)}
 .btn:disabled{opacity:.55;cursor:default}
 input[type="text"],input[type="date"],input[type="search"]{width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-height:46px}
-select{width:100%;max-width:240px;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-height:46px}
-input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
+input:focus-visible{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
 
 .headline{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;justify-content:space-between}
 .count{font-size:1.05rem}
@@ -300,32 +299,11 @@ ol.steps{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:2px}
     </div>
     <div class="card stack" id="notice-card">
       <h3>ข้อความแจ้งผู้เข้าพัก</h3>
-      <p>ใช้พิมพ์ติดที่จุดลงทะเบียน เพื่อบอกผู้เข้าพักว่าเก็บข้อมูลอะไรและเพื่ออะไร เลือกระยะเวลาเก็บให้ตรงกับที่ปฏิบัติจริงก่อนพิมพ์</p>
-      <div class="fld">
-        <label for="n-keep">เก็บข้อมูลไว้นาน</label>
-        <select id="n-keep"></select>
-        <span class="hint">ใช้ทั้งบนป้าย และในการลบข้อมูลเก่าด้านล่าง</span>
-      </div>
+      <p>ใช้พิมพ์ติดที่จุดลงทะเบียน เพื่อบอกผู้เข้าพักว่าเก็บข้อมูลอะไรและเพื่ออะไร</p>
       <div class="sign" id="notice-preview"></div>
       <div class="bar">
         <button class="btn primary" type="button" id="btn-notice-pdf">บันทึกป้ายเป็น PDF</button>
       </div>
-    </div>
-    <div class="card stack" id="purge-card">
-      <h3>ลบข้อมูลเก่า</h3>
-      <p id="purge-lead"></p>
-      <span class="state" id="purge-info"></span>
-      <div class="bar" id="purge-bar">
-        <button class="btn danger" type="button" id="btn-purge">ลบข้อมูลเก่า</button>
-      </div>
-      <div class="stack" id="purge-confirm" hidden>
-        <div class="formmsg warn" id="purge-warn"></div>
-        <div class="bar">
-          <button class="btn danger armed" type="button" id="btn-purge-go">ยืนยันลบ</button>
-          <button class="btn" type="button" id="btn-purge-cancel">ยกเลิก</button>
-        </div>
-      </div>
-      <div id="purge-msg" hidden></div>
     </div>
     <div class="card stack">
       <h3>ใช้งานโดยไม่ต่ออินเทอร์เน็ต</h3>
@@ -403,10 +381,7 @@ try { framed = window.self !== window.top; } catch (e) { framed = true; }
 var hostSave = null, pdfBusy = false;
 var mirror = {handle:null, state:'off', at:null, timer:null, busy:false, again:false};
 var canMirror = !framed && typeof window.showSaveFilePicker === 'function';
-var KEEP_OPTS = [['1 เดือน',1],['3 เดือน',3],['6 เดือน',6],['1 ปี',12],['2 ปี',24],['3 ปี',36],['5 ปี',60],['10 ปี',120]];
-function keepMonths(label){ for (var i = 0; i < KEEP_OPTS.length; i++) if (KEEP_OPTS[i][0] === label) return KEEP_OPTS[i][1]; return 0; }
-var notice = {keep:'1 ปี', timer:null, jump:false};
-var purge = {armed:false, busy:false};
+var notice = {jump:false};
 var deletedIds = new Set();  /* รายการที่ลบในเครื่องนี้ ไม่รับกลับจากไฟล์สำรองอัตโนมัติ */
 function noFiles(){ return framed && !hostSave; }
 
@@ -457,11 +432,6 @@ function openLocal(){
     keys.forEach(function(k, i){ guests.set(String(k), Object.freeze(vals[i])); });
     try { state.backupAt = (await idbReq(idb.transaction('meta').objectStore('meta').get('backupAt'))) || null; } catch (e) {}
     try { mirror.handle = (await idbReq(idb.transaction('meta').objectStore('meta').get('mirror'))) || null; } catch (e) {}
-    try {
-      var saved = (await idbReq(idb.transaction('meta').objectStore('meta').get('notice'))) || {};
-      var kept = typeof saved.keep === 'string' ? saved.keep.trim().replace(/\s+/g, ' ') : '';
-      if (keepMonths(kept)) notice.keep = kept;
-    } catch (e) {}
     try { ((await idbReq(idb.transaction('meta').objectStore('meta').get('deleted'))) || []).forEach(function(x){ deletedIds.add(String(x)); }); } catch (e) {}
   });
 }
@@ -778,12 +748,10 @@ function downloadPdf(){
 
 /* ---------- ข้อความแจ้งผู้เข้าพัก ---------- */
 function noticeParts(){
-  var keep = notice.keep;
   return [
     {h:'ข้อมูลที่เก็บ', list:['ชื่อ-นามสกุล', 'เลขบัตรประชาชน', 'วันเข้าและวันออก', 'ทะเบียนรถ (ถ้านำรถมา)']},
     {h:'เก็บเพื่ออะไร', p:'เพื่อความปลอดภัยของสถานที่และผู้เข้าพัก และเพื่อให้ทราบว่ามีใครพักอยู่ในแต่ละวัน'},
     {h:'ดูแลอย่างไร', p:'เก็บไว้ในอุปกรณ์ของสถานที่เท่านั้น ไม่เผยแพร่ และไม่ส่งต่อให้ผู้อื่น เว้นแต่กฎหมายกำหนดให้ต้องส่ง'},
-    {h:'เก็บนานเท่าไร', p:'เก็บไว้ ' + keep + ' นับจากวันออก แล้วจึงลบ'},
     {h:'สิทธิของท่าน', p:'ท่านขอดู ขอแก้ไข หรือขอลบข้อมูลของท่านได้ โดยแจ้งที่จุดลงทะเบียน'}
   ];
 }
@@ -797,62 +765,7 @@ function renderNotice(){
     if (part.list){ var ul = h('ul'); part.list.forEach(function(t){ ul.append(h('li', null, t)); }); box.append(ul); }
     else box.append(h('p', null, part.p));
   });
-  var sel = $('#n-keep');
-  if (!sel.options.length) KEEP_OPTS.forEach(function(o){ sel.append(h('option', {value:o[0]}, o[0])); });
-  if (sel.value !== notice.keep) sel.value = notice.keep;
   $('#btn-notice-pdf').disabled = noFiles() || pdfBusy;
-}
-function noticeEdited(){
-  if (!keepMonths($('#n-keep').value)) return;
-  notice.keep = $('#n-keep').value;
-  purge.armed = false; formMsg('#purge-msg', '', '');
-  renderNotice(); renderPurge();
-  clearTimeout(notice.timer);
-  notice.timer = setTimeout(function(){
-    idbTx(['meta'], function(tx){ tx.objectStore('meta').put({keep:notice.keep}, 'notice'); }).catch(function(){});
-  }, 500);
-}
-/* ---------- ลบข้อมูลเก่า: ลบเฉพาะเมื่อกดปุ่มและยืนยัน ไม่มีการลบเอง ---------- */
-function purgeCutoff(){
-  var d = new Date(), m = d.getFullYear() * 12 + d.getMonth() - keepMonths(notice.keep);
-  var y = Math.floor(m / 12), mo = m - y * 12, last = new Date(y, mo + 1, 0).getDate();
-  return y + '-' + pad(mo + 1) + '-' + pad(Math.min(d.getDate(), last));
-}
-function purgeIds(){
-  var cut = purgeCutoff(), ids = [];
-  guests.forEach(function(g, id){ if (g.depart && g.depart < cut) ids.push(id); });
-  return ids;
-}
-function renderPurge(){
-  var n = state.ok ? purgeIds().length : 0, info = $('#purge-info');
-  $('#purge-lead').textContent = 'ลบรายการของผู้ที่ออกไปแล้วเกิน ' + notice.keep + ' ตามระยะเวลาเก็บที่เลือกไว้ด้านบน แอปไม่ลบข้อมูลเอง จะลบเมื่อกดปุ่มนี้และกดยืนยันเท่านั้น';
-  if (n){ info.className = 'state warn'; info.textContent = 'มี ' + n + ' รายการที่ออกก่อนวันที่ ' + thDate(purgeCutoff(), true); }
-  else { info.className = 'state ok'; info.textContent = 'ยังไม่มีรายการที่เก็บไว้เกิน ' + notice.keep; }
-  if (!n) purge.armed = false;
-  $('#btn-purge').textContent = n ? 'ลบ ' + n + ' รายการ' : 'ลบข้อมูลเก่า';
-  $('#btn-purge').disabled = !n || purge.busy;
-  $('#purge-bar').hidden = purge.armed;
-  $('#purge-confirm').hidden = !purge.armed;
-  $('#purge-warn').textContent = 'จะลบ ' + n + ' รายการออกจากเครื่องนี้ ลบแล้วเรียกคืนไม่ได้ เว้นแต่มีไฟล์สำรองข้อมูลเก็บไว้';
-  $('#btn-purge-go').textContent = 'ยืนยันลบ ' + n + ' รายการ';
-  $('#btn-purge-go').disabled = purge.busy;
-}
-function doPurge(){
-  var ids = purgeIds();
-  if (!ids.length || purge.busy) return;
-  var gone = Array.from(deletedIds).concat(ids).slice(-5000);
-  purge.busy = true; renderPurge();
-  idbTx(['guests', 'meta'], function(tx){
-    ids.forEach(function(id){ tx.objectStore('guests')['delete'](id); });
-    tx.objectStore('meta').put(gone, 'deleted');
-  }).then(function(){
-    deletedIds = new Set(gone);
-    ids.forEach(function(id){ guests['delete'](id); });
-    if (state.editingId && ids.indexOf(state.editingId) >= 0) resetForm();
-    purge.busy = false; purge.armed = false;
-    renderAll(); mirrorSoon();
-    formMsg('#purge-msg', 'ok', 'ลบ ' + ids.length + ' รายการแล้ว');
-  }, function(e){ purge.busy = false; purge.armed = false; renderPurge(); formMsg('#purge-msg', 'crit', errMsg(e)); });
 }
 /* ตัดบรรทัดภาษาไทยตามคำ (ภาษาไทยไม่เว้นวรรคระหว่างคำ) */
 function wrapLines(ctx, text, maxW){
@@ -1042,7 +955,7 @@ function renderBackup(){
     st.className = 'state warn'; st.textContent = 'ยังไม่ได้เก็บตัวแอปไว้ในเครื่อง';
     detail.textContent = 'เปิดหน้านี้ค้างไว้สักครู่ขณะที่ยังมีอินเทอร์เน็ต เมื่อสถานะเปลี่ยนเป็นพร้อมใช้งานแล้วจึงนำเครื่องไปใช้ที่ไม่มีสัญญาณได้';
   }
-  renderMirror(); renderNotice(); renderPurge();
+  renderMirror(); renderNotice();
   $('#install-bar').hidden = !state.installEvt || standalone;
   $('#install-help').hidden = framed || standalone || !!state.installEvt || location.protocol === 'file:';
 }
@@ -1243,10 +1156,6 @@ $('#btn-restore').addEventListener('click', function(){ $('#restore-file').value
 $('#restore-file').addEventListener('change', function(e){ readRestore(e.target.files && e.target.files[0]); });
 $('#btn-restore-go').addEventListener('click', doRestore);
 $('#link-notice').addEventListener('click', function(){ notice.jump = true; });
-$('#n-keep').addEventListener('change', noticeEdited);
-$('#btn-purge').addEventListener('click', function(){ purge.armed = true; formMsg('#purge-msg', '', ''); renderPurge(); });
-$('#btn-purge-cancel').addEventListener('click', function(){ purge.armed = false; renderPurge(); });
-$('#btn-purge-go').addEventListener('click', doPurge);
 $('#btn-notice-pdf').addEventListener('click', downloadNotice);
 $('#btn-mirror-pick').addEventListener('click', mirrorPick);
 $('#btn-mirror-resume').addEventListener('click', mirrorResume);
