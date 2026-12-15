@@ -1,5 +1,5 @@
 /* เก็บตัวแอปไว้ในเครื่อง เพื่อให้เปิดได้โดยไม่ต้องต่ออินเทอร์เน็ต */
-const CACHE = 'sapsuanphlu-app-v8';
+const CACHE = 'sapsuanphlu-app-v9';
 const ASSETS = [
   './',
   'index.html',
