@@ -91,7 +91,7 @@ section.view{display:flex;flex-direction:column;gap:14px}
 .notice.warn{background:var(--warn-soft);color:var(--warn)}
 .notice.crit{background:var(--crit-soft);color:var(--crit)}
 
-button,select,input{font:inherit;color:inherit}
+button,select,input,textarea{font:inherit;color:inherit}
 .btn{display:inline-flex;align-items:center;justify-content:center;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:500;cursor:pointer;text-decoration:none;white-space:nowrap;line-height:1.5}
 .btn:hover{border-color:var(--accent)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -99,8 +99,9 @@ button,select,input{font:inherit;color:inherit}
 .btn.danger{color:var(--crit)}
 .btn.danger.armed{background:var(--crit);border-color:var(--crit);color:var(--surface)}
 .btn:disabled{opacity:.55;cursor:default}
-input[type="text"],input[type="date"],input[type="search"]{width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-height:46px}
-input:focus-visible{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
+input[type="text"],input[type="date"],input[type="search"],textarea{width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-height:46px}
+textarea{display:block;resize:vertical;min-height:72px;line-height:1.5}
+input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
 
 .headline{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;justify-content:space-between}
 .count{font-size:1.05rem}
@@ -206,7 +207,7 @@ ol.steps{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:2px}
       <div class="count"><b id="n-here">–</b> คน ค้างอยู่ตอนนี้ <small id="n-all"></small></div>
       <a class="btn primary" href="#add" id="btn-new">เพิ่มผู้เข้าพัก</a>
     </div>
-    <input type="search" id="q" placeholder="ค้นชื่อ เลขบัตร หรือทะเบียนรถ" aria-label="ค้นรายชื่อ" autocomplete="off">
+    <input type="search" id="q" placeholder="ค้นชื่อ เลขบัตร กุฏิ หรือทะเบียนรถ" aria-label="ค้นรายชื่อ" autocomplete="off">
     <div class="tools">
       <div class="chips" id="chips" role="group" aria-label="กรองรายชื่อ"></div>
       <div class="bar">
@@ -239,6 +240,15 @@ ol.steps{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:2px}
         <input type="text" id="f-name" autocomplete="off" maxlength="120">
         <span class="err" hidden></span>
       </div>
+      <div class="fld" data-f="address">
+        <label for="f-address">ที่อยู่</label>
+        <textarea id="f-address" rows="2" maxlength="300" autocomplete="off" placeholder="บ้านเลขที่ หมู่ ตำบล อำเภอ จังหวัด"></textarea>
+      </div>
+      <div class="fld" data-f="emergency">
+        <label for="f-emergency">เบอร์ติดต่อฉุกเฉิน</label>
+        <input type="text" id="f-emergency" inputmode="tel" autocomplete="off" maxlength="40" placeholder="เช่น 081 234 5678">
+        <span class="hint">เบอร์ญาติหรือคนใกล้ชิด ไว้ติดต่อเมื่อมีเหตุฉุกเฉิน</span>
+      </div>
       <div class="two">
         <div class="fld" data-f="arrive">
           <label for="f-arrive">วันเข้า <span class="req">*</span></label>
@@ -252,6 +262,11 @@ ol.steps{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:2px}
           <span class="hint" id="h-depart">เว้นว่างได้ถ้ายังไม่รู้</span>
           <span class="err" hidden></span>
         </div>
+      </div>
+      <div class="fld" data-f="kuti">
+        <label for="f-kuti">กุฏิ</label>
+        <input type="text" id="f-kuti" autocomplete="off" maxlength="40" placeholder="เลขหรือชื่อกุฏิที่พัก">
+        <span class="hint">เว้นว่างได้ถ้ายังไม่ได้จัดกุฏิ</span>
       </div>
       <div class="fld" data-f="plate">
         <label for="f-plate">ทะเบียนรถ</label>
@@ -500,10 +515,22 @@ function visible(today){
     if (!q) return true;
     return String(x.g.name || '').toLowerCase().indexOf(q) !== -1 ||
       (qn.length >= 3 && String(x.g.idNo || '').indexOf(qn) !== -1) ||
-      String(x.g.plate || '').toLowerCase().replace(/[\s-]/g, '').indexOf(qd) !== -1;
+      String(x.g.plate || '').toLowerCase().replace(/[\s-]/g, '').indexOf(qd) !== -1 ||
+      String(x.g.kuti || '').toLowerCase().indexOf(q) !== -1 ||
+      String(x.g.address || '').toLowerCase().indexOf(q) !== -1 ||
+      (qn.length >= 3 && String(x.g.emergency || '').replace(/\D/g, '').indexOf(qn) !== -1);
   });
 }
+function phoneFmt(v){
+  var s = String(v || '').trim(), d = s.replace(/[\s-]/g, '');
+  if (/^0\d{9}$/.test(d)) return d.slice(0, 3) + ' ' + d.slice(3, 6) + ' ' + d.slice(6);
+  if (/^0\d{8}$/.test(d)) return d.slice(0, 2) + ' ' + d.slice(2, 5) + ' ' + d.slice(5);
+  return s;
+}
 function buildRow(id, g, st){
+  var more = [];
+  if (g.emergency) more.push(h('span', null, h('span', {class:'lab'}, 'ฉุกเฉิน '), phoneFmt(g.emergency)));
+  if (g.address) more.push(h('span', null, h('span', {class:'lab'}, 'ที่อยู่ '), String(g.address)));
   var acts = h('div', {class:'acts'});
   if (st === 'here') acts.append(h('button', {class:'btn small', type:'button', onclick:function(e){ markLeft(id, e.currentTarget); }}, 'บันทึกออกวันนี้'));
   acts.append(h('button', {class:'btn small', type:'button', onclick:function(){ startEdit(id); }}, 'แก้ไข'));
@@ -512,8 +539,10 @@ function buildRow(id, g, st){
     h('span', {class:'pill ' + st}, STATUS[st]),
     h('div', {class:'line'},
       h('span', null, h('span', {class:'lab'}, 'บัตร '), g.idNo ? idFmt(g.idNo) : h('span', {class:'muted'}, 'ไม่มีเลขบัตร')),
-      h('span', null, h('span', {class:'lab'}, 'รถ '), g.plate ? String(g.plate) : h('span', {class:'muted'}, 'ไม่มี'))),
+      h('span', null, h('span', {class:'lab'}, 'รถ '), g.plate ? String(g.plate) : h('span', {class:'muted'}, 'ไม่มี')),
+      h('span', null, h('span', {class:'lab'}, 'กุฏิ '), g.kuti ? String(g.kuti) : h('span', {class:'muted'}, 'ยังไม่ระบุ'))),
     h('div', {class:'line'}, h('span', null, stayText(g))),
+    more.length ? h.apply(null, ['div', {class:'line'}].concat(more)) : null,
     acts);
 }
 function renderList(){
@@ -566,10 +595,10 @@ function markLeft(id, btn){
 /* ---------- ส่งออก ---------- */
 function exportRows(){
   var today = todayISO();
-  var head = ['ลำดับ','ชื่อ-นามสกุล','เลขบัตรประชาชน','วันเข้า','วันออก','จำนวนคืน','ทะเบียนรถ','สถานะ'];
+  var head = ['ลำดับ','ชื่อ-นามสกุล','เลขบัตรประชาชน','ที่อยู่','เบอร์ติดต่อฉุกเฉิน','วันเข้า','วันออก','จำนวนคืน','กุฏิ','ทะเบียนรถ','สถานะ'];
   return [head].concat(visible(today).map(function(x, i){
     var g = x.g, n = nights(g.arrive, g.depart);
-    return [i + 1, g.name, g.idNo ? idFmt(g.idNo) : '', thDate(g.arrive, true), thDate(g.depart, true), n != null && n >= 0 ? n : '', g.plate, STATUS[statusOf(g, today)]];
+    return [i + 1, g.name, g.idNo ? idFmt(g.idNo) : '', g.address, phoneFmt(g.emergency), thDate(g.arrive, true), thDate(g.depart, true), n != null && n >= 0 ? n : '', g.kuti, g.plate, STATUS[statusOf(g, today)]];
   }));
 }
 function cellText(v){ return v == null ? '' : String(v).replace(/\s+/g, ' ').trim(); }
@@ -623,23 +652,42 @@ function downloadCsv(){
 
 /* ---------- PDF สำหรับพิมพ์เก็บ ---------- */
 var PW = 595.28, PH = 841.89, PM = 40, PK = 2.6;
+var LW = PH, LH = PW;  /* รายชื่อพิมพ์ A4 แนวนอน */
 var SANS = '"IBM Plex Sans Thai Looped","Sarabun","Leelawadee UI","Thonburi",Tahoma,sans-serif';
 var SERIF = '"Noto Serif Thai","Thonburi","Leelawadee UI",serif';
 var PCOLS = [
-  {t:'ที่', w:30, right:true}, {t:'ชื่อ-นามสกุล', w:146}, {t:'เลขบัตรประชาชน', w:108},
-  {t:'วันเข้า', w:68}, {t:'วันออก', w:68}, {t:'ทะเบียนรถ', w:95}
+  {t:'ที่', w:26, right:true}, {t:'ชื่อ-นามสกุล', w:124}, {t:'เลขบัตรประชาชน', w:100}, {t:'ที่อยู่', w:164}, {t:'เบอร์ฉุกเฉิน', w:80},
+  {t:'วันเข้า', w:68}, {t:'วันออก', w:68}, {t:'กุฏิ', w:52}, {t:'ทะเบียนรถ', w:80}
 ];
-function wrap2(ctx, text, maxW){
+/* ตัดข้อความในช่องตารางเป็นหลายบรรทัด: ตัดที่ช่องว่างก่อน คำที่ยาวเกินช่องจึงตัดตามคำไทย */
+function wrapCell(ctx, text, maxW, maxLines){
   text = cellText(text);
   if (!text || ctx.measureText(text).width <= maxW) return [text];
-  var words = text.split(' '), l1 = '', i = 0;
-  for (; i < words.length; i++){
-    var t = l1 ? l1 + ' ' + words[i] : words[i];
-    if (l1 && ctx.measureText(t).width > maxW) break;
-    l1 = t;
+  var lines = [], line = '';
+  var fits = function(t){ return ctx.measureText(t).width <= maxW; };
+  var addPiece = function(piece){
+    if (fits(line + piece)){ line += piece; return; }
+    if (line){ lines.push(line); line = ''; }
+    if (fits(piece)){ line = piece; return; }
+    Array.from(piece).forEach(function(ch){ if (line && !fits(line + ch)){ lines.push(line); line = ''; } line += ch; });
+  };
+  text.split(' ').forEach(function(tok){
+    var t = line ? line + ' ' + tok : tok;
+    if (fits(t)){ line = t; return; }
+    if (line){ lines.push(line); line = ''; }
+    if (fits(tok)){ line = tok; return; }
+    var pieces;
+    try { pieces = Array.from(new Intl.Segmenter('th', {granularity:'word'}).segment(tok), function(x){ return x.segment; }); }
+    catch (e) { pieces = [tok]; }
+    pieces.forEach(addPiece);
+  });
+  if (line) lines.push(line);
+  if (lines.length > maxLines){
+    var last = lines[maxLines - 1];
+    while (last && !fits(last + '…')) last = last.slice(0, -1);
+    lines = lines.slice(0, maxLines - 1).concat([last + '…']);
   }
-  var rest = words.slice(i).join(' ');
-  return rest ? [l1, rest] : [l1];
+  return lines;
 }
 function pdfPages(ctx){
   var today = todayISO();
@@ -648,11 +696,11 @@ function pdfPages(ctx){
   });
   ctx.font = '400 9.5px ' + SANS;
   var rows = list.map(function(x, i){
-    var g = x.g, vals = [i + 1, g.name, g.idNo ? idFmt(g.idNo) : '–', thDate(g.arrive, true), g.depart ? thDate(g.depart, true) : '–', g.plate || '–'];
-    var cells = vals.map(function(v, c){ return wrap2(ctx, v, PCOLS[c].w - 10); });
-    return {cells:cells, h:cells.some(function(c){ return c.length > 1; }) ? 32 : 20};
+    var g = x.g, vals = [i + 1, g.name, g.idNo ? idFmt(g.idNo) : '–', g.address || '–', phoneFmt(g.emergency) || '–', thDate(g.arrive, true), g.depart ? thDate(g.depart, true) : '–', g.kuti || '–', g.plate || '–'];
+    var cells = vals.map(function(v, c){ return wrapCell(ctx, v, PCOLS[c].w - 10, 3); });
+    return {cells:cells, h:8 + 12 * Math.max.apply(null, cells.map(function(c){ return c.length; }))};
   });
-  var pages = [[]], y = 104, limit = PH - 56;
+  var pages = [[]], y = 104, limit = LH - 56;
   rows.forEach(function(r){
     if (y + r.h > limit && pages[pages.length - 1].length){ pages.push([]); y = 104; }
     pages[pages.length - 1].push(r); y += r.h;
@@ -660,14 +708,14 @@ function pdfPages(ctx){
   return {pages:pages, count:rows.length};
 }
 function drawPdfPage(ctx, rows, pageNo, pageCount, info){
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, PW, PH);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, LW, LH);
   ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#111111';
   ctx.font = '600 15px ' + SERIF; ctx.textAlign = 'left';
   ctx.fillText('ทะเบียนผู้เข้าพัก สำนักสงฆ์ทรัพย์สวนพลู', PM, 54);
   ctx.font = '400 9px ' + SANS; ctx.fillStyle = '#444444';
-  ctx.fillText(info, PM, 72, PW - PM * 2);
+  ctx.fillText(info, PM, 72, LW - PM * 2);
   var x, y = 84;
-  ctx.fillStyle = '#e6ebe4'; ctx.fillRect(PM, y, PW - PM * 2, 20);
+  ctx.fillStyle = '#e6ebe4'; ctx.fillRect(PM, y, LW - PM * 2, 20);
   ctx.fillStyle = '#111111'; ctx.font = '600 9.5px ' + SANS;
   x = PM;
   PCOLS.forEach(function(c){
@@ -687,13 +735,14 @@ function drawPdfPage(ctx, rows, pageNo, pageCount, info){
       x += col.w;
     });
     y += r.h;
-    ctx.beginPath(); ctx.moveTo(PM, y); ctx.lineTo(PW - PM, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(PM, y); ctx.lineTo(LW - PM, y); ctx.stroke();
   });
   ctx.font = '400 8.5px ' + SANS; ctx.fillStyle = '#444444';
-  ctx.textAlign = 'left'; ctx.fillText('ทะเบียนผู้เข้าพัก สำนักสงฆ์ทรัพย์สวนพลู', PM, PH - 30);
-  ctx.textAlign = 'right'; ctx.fillText('หน้า ' + pageNo + ' / ' + pageCount, PW - PM, PH - 30);
+  ctx.textAlign = 'left'; ctx.fillText('ทะเบียนผู้เข้าพัก สำนักสงฆ์ทรัพย์สวนพลู', PM, LH - 30);
+  ctx.textAlign = 'right'; ctx.fillText('หน้า ' + pageNo + ' / ' + pageCount, LW - PM, LH - 30);
 }
-function buildPdf(images){
+function buildPdf(images, pw, ph){
+  pw = pw || PW; ph = ph || PH;
   var enc = new TextEncoder(), parts = [], offsets = [], pos = 0, i;
   var push = function(x){ var b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); pos += b.length; };
   var obj = function(n, body){ offsets[n] = pos; push(n + ' 0 obj\n'); body(); push('\nendobj\n'); };
@@ -701,8 +750,8 @@ function buildPdf(images){
   obj(1, function(){ push('<< /Type /Catalog /Pages 2 0 R >>'); });
   obj(2, function(){ push('<< /Type /Pages /Kids [' + images.map(function(_, k){ return (3 + k * 3) + ' 0 R'; }).join(' ') + '] /Count ' + images.length + ' >>'); });
   images.forEach(function(im, k){
-    var pg = 3 + k * 3, content = 'q ' + PW + ' 0 0 ' + PH + ' 0 0 cm /Im0 Do Q';
-    obj(pg, function(){ push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /XObject << /Im0 ' + (pg + 2) + ' 0 R >> >> /Contents ' + (pg + 1) + ' 0 R >>'); });
+    var pg = 3 + k * 3, content = 'q ' + pw + ' 0 0 ' + ph + ' 0 0 cm /Im0 Do Q';
+    obj(pg, function(){ push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im0 ' + (pg + 2) + ' 0 R >> >> /Contents ' + (pg + 1) + ' 0 R >>'); });
     obj(pg + 1, function(){ push('<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream'); });
     obj(pg + 2, function(){
       push('<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.bytes.length + ' >>\nstream\n');
@@ -720,7 +769,7 @@ async function makePdf(){
     await Promise.all([document.fonts.load('400 10px "IBM Plex Sans Thai Looped"', 'กa1'), document.fonts.load('600 10px "IBM Plex Sans Thai Looped"', 'กa1'), document.fonts.load('600 10px "Noto Serif Thai"', 'กa1')]);
   } catch (e) {}
   var canvas = document.createElement('canvas');
-  canvas.width = Math.round(PW * PK); canvas.height = Math.round(PH * PK);
+  canvas.width = Math.round(LW * PK); canvas.height = Math.round(LH * PK);
   var ctx = canvas.getContext('2d');
   ctx.setTransform(PK, 0, 0, PK, 0, 0);
   var plan = pdfPages(ctx), filterName = {all:'ทั้งหมด', here:'ค้างอยู่', soon:'ยังไม่ถึง', gone:'ออกแล้ว'}[state.filter];
@@ -733,7 +782,7 @@ async function makePdf(){
     images.push({bytes:new Uint8Array(await blob.arrayBuffer()), w:canvas.width, h:canvas.height});
   }
   canvas.width = canvas.height = 0;
-  return buildPdf(images);
+  return buildPdf(images, LW, LH);
 }
 function downloadPdf(){
   if (pdfBusy) return;
@@ -749,8 +798,8 @@ function downloadPdf(){
 /* ---------- ข้อความแจ้งผู้เข้าพัก ---------- */
 function noticeParts(){
   return [
-    {h:'ข้อมูลที่เก็บ', list:['ชื่อ-นามสกุล', 'เลขบัตรประชาชน', 'วันเข้าและวันออก', 'ทะเบียนรถ (ถ้านำรถมา)']},
-    {h:'เก็บเพื่ออะไร', p:'เพื่อความปลอดภัยของสถานที่และผู้เข้าพัก และเพื่อให้ทราบว่ามีใครพักอยู่ในแต่ละวัน'},
+    {h:'ข้อมูลที่เก็บ', list:['ชื่อ-นามสกุล', 'เลขบัตรประชาชน', 'ที่อยู่', 'เบอร์ติดต่อฉุกเฉิน', 'วันเข้าและวันออก', 'กุฏิที่พัก', 'ทะเบียนรถ (ถ้านำรถมา)']},
+    {h:'เก็บเพื่ออะไร', p:'เพื่อความปลอดภัยของสถานที่และผู้เข้าพัก เพื่อให้ทราบว่ามีใครพักอยู่ในแต่ละวัน และเพื่อติดต่อญาติเมื่อมีเหตุฉุกเฉิน'},
     {h:'ดูแลอย่างไร', p:'เก็บไว้ในอุปกรณ์ของสถานที่เท่านั้น ไม่เผยแพร่ และไม่ส่งต่อให้ผู้อื่น เว้นแต่กฎหมายกำหนดให้ต้องส่ง'},
     {h:'เก็บนานเท่าไร', p:'เก็บไว้โดยไม่มีกำหนด'},
     {h:'สิทธิของท่าน', p:'ท่านขอดู ขอแก้ไข หรือขอลบข้อมูลของท่านได้ โดยแจ้งที่จุดลงทะเบียน'}
@@ -817,7 +866,7 @@ function downloadNotice(){
 }
 
 /* ---------- ฟอร์ม ---------- */
-var F = {id:$('#f-id'), name:$('#f-name'), arrive:$('#f-arrive'), depart:$('#f-depart'), plate:$('#f-plate'), left:$('#f-left')};
+var F = {id:$('#f-id'), name:$('#f-name'), arrive:$('#f-arrive'), depart:$('#f-depart'), plate:$('#f-plate'), address:$('#f-address'), emergency:$('#f-emergency'), kuti:$('#f-kuti'), left:$('#f-left')};
 var form = $('#guest-form');
 function fieldErr(key, msg){
   var fld = form.querySelector('.fld[data-f="' + key + '"]'), e = fld.querySelector('.err');
@@ -845,7 +894,9 @@ function idHint(){
   if (prev){
     if (!F.name.value.trim()) F.name.value = prev.g.name || '';
     if (!F.plate.value.trim()) F.plate.value = prev.g.plate || '';
-    hint.textContent = 'เลขบัตรถูกต้อง เคยมาพักเมื่อ ' + thDate(prev.g.arrive, true) + ' เติมชื่อและทะเบียนรถจากครั้งก่อนให้แล้ว';
+    if (!F.address.value.trim()) F.address.value = prev.g.address || '';
+    if (!F.emergency.value.trim()) F.emergency.value = prev.g.emergency || '';
+    hint.textContent = 'เลขบัตรถูกต้อง เคยมาพักเมื่อ ' + thDate(prev.g.arrive, true) + ' เติมข้อมูลจากครั้งก่อนให้แล้ว';
   }
 }
 function resetForm(){
@@ -865,6 +916,7 @@ function startEdit(id){
   state.editingId = id;
   F.id.value = g.idNo ? idFmt(g.idNo) : ''; F.name.value = g.name || '';
   F.arrive.value = g.arrive || ''; F.depart.value = g.depart || ''; F.plate.value = g.plate || '';
+  F.address.value = g.address || ''; F.emergency.value = g.emergency || ''; F.kuti.value = g.kuti || '';
   F.left.checked = !!g.left;
   $('#form-title').textContent = 'แก้ไขข้อมูล ' + (g.name || '');
   $('#btn-save').textContent = 'บันทึกการแก้ไข'; $('#btn-cancel').textContent = 'ยกเลิก';
@@ -877,7 +929,8 @@ function save(ev){
   if (saving || !state.ok) return;
   var v = {
     idNo:idDigits(F.id.value), name:F.name.value.trim().replace(/\s+/g, ' '),
-    arrive:F.arrive.value, depart:F.depart.value, plate:F.plate.value.trim().replace(/\s+/g, ' ')
+    arrive:F.arrive.value, depart:F.depart.value, plate:F.plate.value.trim().replace(/\s+/g, ' '),
+    address:F.address.value.trim().replace(/\s+/g, ' ').slice(0, 300), emergency:F.emergency.value.trim().replace(/\s+/g, ' '), kuti:F.kuti.value.trim().replace(/\s+/g, ' ')
   };
   var first = null, set = function(key, msg, el){ fieldErr(key, msg); if (msg && !first) first = el; };
   set('idNo', !v.idNo ? '' : (v.idNo.length !== 13 ? 'เลขบัตรประชาชนต้องมี 13 หลัก ตอนนี้มี ' + v.idNo.length + ' หลัก' : (idValid(v.idNo) ? '' : 'เลขบัตรไม่ตรงตามรูปแบบบัตรประชาชน ตรวจตัวเลขอีกครั้ง')), F.id);
@@ -983,7 +1036,7 @@ function parseBackup(text){
   var str = function(x, max){ return typeof x === 'string' ? x.slice(0, max) : ''; };
   var day = function(x){ return typeof x === 'string' && parseISO(x) ? x : ''; };
   var list = data.guests.filter(function(d){ return d && typeof d === 'object' && typeof d.id === 'string' && ID_OK.test(d.id); }).map(function(d){
-    return [d.id, Object.freeze({idNo:idDigits(str(d.idNo, 20)), name:str(d.name, 120), arrive:day(d.arrive), depart:day(d.depart), plate:str(d.plate, 40), left:d.left === true, createdAt:str(d.createdAt, 40), updatedAt:str(d.updatedAt, 40)})];
+    return [d.id, Object.freeze({idNo:idDigits(str(d.idNo, 20)), name:str(d.name, 120), arrive:day(d.arrive), depart:day(d.depart), plate:str(d.plate, 40), address:str(d.address, 300), emergency:str(d.emergency, 40), kuti:str(d.kuti, 40), left:d.left === true, createdAt:str(d.createdAt, 40), updatedAt:str(d.updatedAt, 40)})];
   });
   return {list:list, exportedAt:data.exportedAt};
 }
