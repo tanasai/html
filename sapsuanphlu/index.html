@@ -517,6 +517,9 @@ function renderNotices(){
       h('span', null, state.backupAt ? 'ไม่ได้สำรองข้อมูลมาเกิน 7 วันแล้ว ข้อมูลมีอยู่ในเครื่องนี้ที่เดียว' : 'ยังไม่เคยสำรองข้อมูล ข้อมูลมีอยู่ในเครื่องนี้ที่เดียว'),
       h('a', {class:'btn small', href:'#backup'}, 'ไปหน้าสำรองข้อมูล')));
   }
+  if (state.ok && isFile && !canMirror && !framed && !memOnly){
+    items.push(h('div', {class:'notice warn'}, 'เบราว์เซอร์นี้บันทึกลงไฟล์ใน USB ไม่ได้ ข้อมูลที่บันทึกจะอยู่ในเบราว์เซอร์ของเครื่องนี้เท่านั้น ให้ปิดหน้านี้ แล้วเปิดไฟล์แอปด้วย Microsoft Edge หรือ Chrome (คลิกขวาที่ไฟล์ เลือก “เปิดด้วย”)'));
+  }
   if (state.ok && canMirror && !memOnly && state.view !== 'backup'){
     if (!mirror.handle && isFile){
       items.push(h('div', {class:'notice warn'},
