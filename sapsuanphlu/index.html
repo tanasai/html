@@ -281,6 +281,7 @@ ol.steps{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:2px}
         <button class="btn danger" type="button" id="btn-delete" hidden>ลบรายการนี้</button>
       </div>
     </form>
+    <p class="underform" id="file-status-row" hidden><span class="state" id="file-status"></span></p>
     <p class="underform"><a href="#backup" id="link-notice">ข้อความแจ้งผู้เข้าพักเรื่องการเก็บข้อมูล</a></p>
   </section>
 
@@ -302,13 +303,13 @@ ol.steps{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:2px}
       </div>
     </div>
     <div class="card stack" id="mirror-card" hidden>
-      <h3>สำรองอัตโนมัติลงไฟล์</h3>
+      <h3>ไฟล์เก็บข้อมูล</h3>
       <span class="state" id="mirror-state"></span>
       <p id="mirror-detail"></p>
       <div class="bar">
-        <button class="btn primary" type="button" id="btn-mirror-pick">เลือกที่เก็บไฟล์สำรองอัตโนมัติ</button>
-        <button class="btn primary" type="button" id="btn-mirror-resume" hidden>เปิดสำรองอัตโนมัติต่อ</button>
-        <button class="btn" type="button" id="btn-mirror-off" hidden>เลิกสำรองอัตโนมัติ</button>
+        <button class="btn primary" type="button" id="btn-mirror-pick">เลือกไฟล์เก็บข้อมูล</button>
+        <button class="btn primary" type="button" id="btn-mirror-resume" hidden>อนุญาตให้เขียนไฟล์</button>
+        <button class="btn" type="button" id="btn-mirror-off" hidden>เลิกใช้ไฟล์นี้</button>
       </div>
       <div id="mirror-msg" hidden></div>
     </div>
@@ -394,10 +395,35 @@ var state = {booted:false, ok:false, q:'', filter:'all', editingId:null, backupA
 var idb = null, framed = false, memOnly = false, saving = false, dupAck = false, rowCache = new Map(), idSeq = 0;
 try { framed = window.self !== window.top; } catch (e) { framed = true; }
 var hostSave = null, pdfBusy = false;
-var mirror = {handle:null, state:'off', at:null, timer:null, busy:false, again:false};
+var mirror = {handle:null, state:'off', at:null, timer:null, busy:false, again:false, asked:false, pickTried:false};
+/* ไฟล์เก็บข้อมูล: เขียนเป็นข้อความที่หน้าแอปอ่านขึ้นมาเองได้เมื่อวางไว้โฟลเดอร์เดียวกับไฟล์แอป (เช่น ใน USB) */
+var DATA_NAME = 'sapsuanphlu-data.txt', DATA_FN = 'sapsuanphluData';
+var isFile = location.protocol === 'file:';
+var sibling = {data:null, side:'', checking:false};  /* side: same = ไฟล์ข้อมูลอยู่คู่กับไฟล์แอป, other = อยู่ที่อื่น */
+function loadSibling(){
+  return new Promise(function(res){
+    if (!isFile || framed){ res(null); return; }
+    var done = false, s = document.createElement('script');
+    var fin = function(){ if (done) return; done = true; s.remove(); var d = sibling.data; sibling.data = null; res(d); };
+    window[DATA_FN] = function(o){ sibling.data = o; };
+    s.onload = fin; s.onerror = fin; setTimeout(fin, 4000);
+    s.src = DATA_NAME + '?t=' + Date.now();
+    document.head.appendChild(s);
+  });
+}
+var siblingFirst = loadSibling();
 var canMirror = !framed && typeof window.showSaveFilePicker === 'function';
 var notice = {jump:false};
-var deletedIds = new Set();  /* รายการที่ลบในเครื่องนี้ ไม่รับกลับจากไฟล์สำรองอัตโนมัติ */
+var deleted = new Map();  /* รายการที่ลบแล้ว: id → เวลาที่ลบ ใช้กันไม่ให้กลับมาจากไฟล์ และส่งต่อการลบไปเครื่องอื่นผ่านไฟล์ */
+function delList(m){ return Array.from(m || deleted).slice(-5000); }
+function delRead(arr){
+  var m = new Map();
+  (Array.isArray(arr) ? arr : []).forEach(function(x){
+    if (typeof x === 'string') m.set(x, '');
+    else if (Array.isArray(x) && typeof x[0] === 'string') m.set(x[0], typeof x[1] === 'string' ? x[1].slice(0, 40) : '');
+  });
+  return m;
+}
 function noFiles(){ return framed && !hostSave; }
 
 var toastTimer = null;
@@ -447,7 +473,7 @@ function openLocal(){
     keys.forEach(function(k, i){ guests.set(String(k), Object.freeze(vals[i])); });
     try { state.backupAt = (await idbReq(idb.transaction('meta').objectStore('meta').get('backupAt'))) || null; } catch (e) {}
     try { mirror.handle = (await idbReq(idb.transaction('meta').objectStore('meta').get('mirror'))) || null; } catch (e) {}
-    try { ((await idbReq(idb.transaction('meta').objectStore('meta').get('deleted'))) || []).forEach(function(x){ deletedIds.add(String(x)); }); } catch (e) {}
+    try { deleted = delRead(await idbReq(idb.transaction('meta').objectStore('meta').get('deleted'))); } catch (e) {}
   });
 }
 function newId(){ return Date.now().toString(36) + (idSeq++).toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -456,9 +482,10 @@ function putGuest(id, data){
   return idbTx(['guests'], function(tx){ tx.objectStore('guests').put(clean, id); }).then(function(){ guests.set(id, clean); renderAll(); mirrorSoon(); });
 }
 function removeGuest(id){
-  var gone = Array.from(deletedIds).concat([id]).slice(-5000);
+  var next = new Map(deleted); next['delete'](id); next.set(id, new Date().toISOString());
+  var gone = delList(next);
   return idbTx(['guests', 'meta'], function(tx){ tx.objectStore('guests')['delete'](id); tx.objectStore('meta').put(gone, 'deleted'); }).then(function(){
-    deletedIds = new Set(gone); guests['delete'](id); renderAll(); mirrorSoon();
+    deleted = new Map(gone); guests['delete'](id); renderAll(); mirrorSoon();
   });
 }
 
@@ -484,16 +511,22 @@ function renderNotices(){
     (hostSave ? ' การติดตั้งลงเครื่องทำได้เมื่อเปิดจากลิงก์ของแอปจริง' : ' การบันทึกไฟล์และการติดตั้งลงเครื่องทำได้เมื่อเปิดจากลิงก์ของแอปจริง')));
   if (state.booted && !state.ok){
     items.push(h('div', {class:'notice crit'}, 'เปิดที่เก็บข้อมูลในเครื่องไม่ได้ จึงยังบันทึกไม่ได้ ถ้าเปิดอยู่ในโหมดไม่ระบุตัวตน ให้เปิดในหน้าต่างปกติ หรือเปิดจากไอคอนแอปบนหน้าจอ'));
-  } else if (state.ok && !framed && state.view === 'list' && guests.size > 0){
+  } else if (state.ok && !framed && state.view === 'list' && guests.size > 0 && !(isFile && canMirror)){
     var days = state.backupAt ? (Date.now() - new Date(state.backupAt).getTime()) / 864e5 : Infinity;
     if (days > 7) items.push(h('div', {class:'notice warn'},
       h('span', null, state.backupAt ? 'ไม่ได้สำรองข้อมูลมาเกิน 7 วันแล้ว ข้อมูลมีอยู่ในเครื่องนี้ที่เดียว' : 'ยังไม่เคยสำรองข้อมูล ข้อมูลมีอยู่ในเครื่องนี้ที่เดียว'),
       h('a', {class:'btn small', href:'#backup'}, 'ไปหน้าสำรองข้อมูล')));
   }
-  if (state.ok && mirror.handle && state.view !== 'backup' && (mirror.state === 'ask' || mirror.state === 'error')){
-    items.push(h('div', {class:'notice warn'},
-      h('span', null, mirror.state === 'ask' ? 'การสำรองอัตโนมัติลงไฟล์หยุดอยู่ ต้องกดอนุญาตอีกครั้งหลังเปิดแอปใหม่' : 'เขียนไฟล์สำรองอัตโนมัติไม่ได้ ตรวจว่า USB ยังเสียบอยู่'),
-      h('button', {class:'btn small', type:'button', onclick:mirrorResume}, mirror.state === 'ask' ? 'เปิดสำรองอัตโนมัติต่อ' : 'ลองอีกครั้ง')));
+  if (state.ok && canMirror && !memOnly && state.view !== 'backup'){
+    if (!mirror.handle && isFile){
+      items.push(h('div', {class:'notice warn'},
+        h('span', null, sibling.side === 'same' ? 'โหลดข้อมูลจากไฟล์ ' + DATA_NAME + ' ขึ้นมาแล้ว แต่เครื่องนี้ยังไม่ได้เลือกไฟล์ จึงยังบันทึกลงไฟล์ไม่ได้ กดเลือกไฟล์เดิมหนึ่งครั้ง' : 'ยังไม่ได้เลือกไฟล์เก็บข้อมูล ตอนนี้ข้อมูลอยู่ในเบราว์เซอร์ของเครื่องนี้เท่านั้น'),
+        h('button', {class:'btn small', type:'button', onclick:mirrorPick}, 'เลือกไฟล์เก็บข้อมูล')));
+    } else if (mirror.handle && (mirror.state === 'ask' || mirror.state === 'error')){
+      items.push(h('div', {class:'notice warn'},
+        h('span', null, mirror.state === 'ask' ? 'ยังไม่ได้บันทึกลงไฟล์ ' + mirror.handle.name + ' เบราว์เซอร์ให้กดอนุญาตหนึ่งครั้งหลังเปิดแอปใหม่' : 'เขียนไฟล์ ' + mirror.handle.name + ' ไม่ได้ ตรวจว่า USB ยังเสียบอยู่'),
+        h('button', {class:'btn small', type:'button', onclick:mirrorResume}, mirror.state === 'ask' ? 'อนุญาตให้เขียนไฟล์' : 'ลองอีกครั้ง')));
+    }
   }
   var sig = items.map(function(x){ return x.textContent; }).join('|');
   if (box.dataset.sig === sig) return;
@@ -938,6 +971,7 @@ function save(ev){
   set('arrive', v.arrive ? '' : 'เลือกวันเข้า', F.arrive);
   set('depart', v.depart && v.arrive && v.depart < v.arrive ? 'วันออกต้องไม่ก่อนวันเข้า' : '', F.depart);
   if (first){ first.focus(); return; }
+  if (isFile && canMirror && !memOnly && !mirror.handle && !mirror.pickTried){ mirror.pickTried = true; mirrorPick(); }
 
   var editing = state.editingId, today = todayISO();
   if (!editing && !dupAck){
@@ -1001,7 +1035,7 @@ function renderBackup(){
     detail.textContent = 'เปิดจากลิงก์ของแอปจริงเพื่อเก็บตัวแอปไว้ในเครื่องและติดตั้ง';
   } else if (location.protocol === 'file:'){
     st.className = 'state ok'; st.textContent = 'เปิดจากไฟล์ในเครื่อง ใช้ได้โดยไม่ต่ออินเทอร์เน็ต';
-    detail.textContent = 'ข้อมูลเก็บอยู่ในเบราว์เซอร์ของคอมพิวเตอร์เครื่องนี้ ไม่ได้อยู่ในไฟล์นี้ เปิดด้วยเบราว์เซอร์เดิมทุกครั้ง แนะนำ Chrome หรือ Edge';
+    detail.textContent = canMirror ? 'ข้อมูลเก็บในเบราว์เซอร์ของคอมพิวเตอร์เครื่องนี้ และเขียนลงไฟล์เก็บข้อมูลทุกครั้งที่บันทึกเมื่อเลือกไฟล์ไว้แล้ว' : 'เบราว์เซอร์นี้เขียนไฟล์เองไม่ได้ ข้อมูลจึงอยู่ในเบราว์เซอร์ของเครื่องนี้เท่านั้น เปิดด้วย Chrome หรือ Edge เพื่อให้บันทึกลงไฟล์ใน USB ได้';
   } else if (state.swReady){
     st.className = 'state ok'; st.textContent = 'พร้อมใช้งานโดยไม่ต่ออินเทอร์เน็ต';
     detail.textContent = standalone ? 'ติดตั้งเป็นแอปในเครื่องนี้แล้ว' : 'ตัวแอปถูกเก็บไว้ในเครื่องแล้ว เปิดครั้งต่อไปได้แม้ไม่มีสัญญาณ ติดตั้งเป็นแอปเพื่อให้เปิดจากหน้าจอโทรศัพท์ได้เลย';
@@ -1024,21 +1058,24 @@ function backupNow(){
   });
 }
 var ID_OK = /^[A-Za-z0-9_.~:@+-]{1,200}$/;
-function backupText(now){
+function backupText(now, forDataFile){
   var list = [];
   guests.forEach(function(g, id){ list.push(Object.assign({id:id}, g)); });
-  return JSON.stringify({app:'sapsuanphlu-guests', format:1, exportedAt:now, guests:list}, null, 1);
+  if (!forDataFile) return JSON.stringify({app:'sapsuanphlu-guests', format:1, exportedAt:now, guests:list}, null, 1);
+  return DATA_FN + '(' + JSON.stringify({app:'sapsuanphlu-guests', format:1, exportedAt:now, guests:list, deleted:delList()}, null, 1) + ');\n';
 }
 /* อ่านไฟล์สำรอง: คืนรายการที่ตรวจรูปแบบแล้ว หรือ throw ถ้าไม่ใช่ไฟล์ของแอปนี้ */
 function parseBackup(text){
-  var data = JSON.parse(text);
+  var t = String(text).replace(/^\uFEFF/, '').trim(), wrapped = /^sapsuanphluData\(([\s\S]*)\);?$/.exec(t);
+  var data = JSON.parse(wrapped ? wrapped[1] : t);
   if (!data || data.app !== 'sapsuanphlu-guests' || !Array.isArray(data.guests)) throw new Error('shape');
   var str = function(x, max){ return typeof x === 'string' ? x.slice(0, max) : ''; };
   var day = function(x){ return typeof x === 'string' && parseISO(x) ? x : ''; };
   var list = data.guests.filter(function(d){ return d && typeof d === 'object' && typeof d.id === 'string' && ID_OK.test(d.id); }).map(function(d){
     return [d.id, Object.freeze({idNo:idDigits(str(d.idNo, 20)), name:str(d.name, 120), arrive:day(d.arrive), depart:day(d.depart), plate:str(d.plate, 40), address:str(d.address, 300), emergency:str(d.emergency, 40), kuti:str(d.kuti, 40), left:d.left === true, createdAt:str(d.createdAt, 40), updatedAt:str(d.updatedAt, 40)})];
   });
-  return {list:list, exportedAt:data.exportedAt};
+  var del = delList(delRead(data.deleted)).filter(function(x){ return ID_OK.test(x[0]); });
+  return {list:list, exportedAt:data.exportedAt, deleted:del};
 }
 function readRestore(file){
   pendingRestore = null; $('#restore-confirm').hidden = true;
@@ -1056,9 +1093,13 @@ function readRestore(file){
 function doRestore(){
   var list = pendingRestore; if (!list) return;
   var btn = $('#btn-restore-go'); btn.disabled = true;
-  var gone = Array.from(deletedIds).filter(function(id){ return !list.some(function(e){ return e[0] === id; }); });
+  /* รายการที่ไม่มีในเครื่องตอนนี้ถือเป็นการนำกลับมาใหม่ จึงปรับเวลาแก้ไขเป็นตอนนี้ เพื่อไม่ให้ถูกลบซ้ำตามบันทึกการลบเดิม */
+  var now = new Date().toISOString();
+  list = list.map(function(e){ return guests.has(e[0]) ? e : [e[0], Object.freeze(Object.assign({}, e[1], {updatedAt:now}))]; });
+  var next = new Map(deleted); list.forEach(function(e){ next['delete'](e[0]); });
+  var gone = delList(next);
   idbTx(['guests', 'meta'], function(tx){ list.forEach(function(e){ tx.objectStore('guests').put(e[1], e[0]); }); tx.objectStore('meta').put(gone, 'deleted'); }).then(function(){
-    deletedIds = new Set(gone);
+    deleted = new Map(gone);
     list.forEach(function(e){ guests.set(e[0], e[1]); });
     pendingRestore = null; btn.disabled = false; $('#restore-confirm').hidden = true;
     formMsg('#backup-msg', 'ok', 'นำเข้าข้อมูลแล้ว ' + list.length + ' รายการ');
@@ -1067,20 +1108,54 @@ function doRestore(){
 }
 
 /* ---------- สำรองอัตโนมัติลงไฟล์ที่เลือกไว้ (เช่น ใน USB) ---------- */
-/* รวมข้อมูลจากไฟล์เข้าเครื่อง: เพิ่มรายการที่ยังไม่มี และรับฉบับที่แก้ไขใหม่กว่า ไม่ลบอะไรในเครื่อง */
+/* รวมข้อมูลจากไฟล์เข้าเครื่อง: เพิ่มรายการที่ยังไม่มี รับฉบับที่แก้ไขใหม่กว่า และลบตามบันทึกการลบในไฟล์ (เฉพาะรายการที่ไม่ได้แก้ไขหลังถูกลบ) */
+async function mergeParsed(parsed){
+  var next = new Map(deleted), changedDel = false, kill = [];
+  parsed.deleted.forEach(function(x){
+    var id = x[0], at = x[1], mine = guests.get(id);
+    if (mine && at && at >= String(mine.updatedAt || '')) kill.push(id);
+    if ((!mine || kill.indexOf(id) >= 0) && (!next.has(id) || next.get(id) < at)){ next['delete'](id); next.set(id, at); changedDel = true; }
+  });
+  var incoming = parsed.list.filter(function(e){
+    if (kill.indexOf(e[0]) >= 0) return false;
+    var up = String(e[1].updatedAt || '');
+    if (next.has(e[0])){
+      var at = next.get(e[0]);
+      if (at === '' || at >= up) return false;
+      next['delete'](e[0]); changedDel = true;   /* ถูกนำกลับมาใหม่ที่เครื่องอื่นหลังการลบ */
+    }
+    var mine = guests.get(e[0]);
+    return !mine || up > String(mine.updatedAt || '');
+  });
+  if (!incoming.length && !kill.length && !changedDel) return 0;
+  var gone = delList(next);
+  await idbTx(['guests', 'meta'], function(tx){
+    incoming.forEach(function(e){ tx.objectStore('guests').put(e[1], e[0]); });
+    kill.forEach(function(id){ tx.objectStore('guests')['delete'](id); });
+    tx.objectStore('meta').put(gone, 'deleted');
+  });
+  deleted = new Map(gone);
+  incoming.forEach(function(e){ guests.set(e[0], e[1]); });
+  kill.forEach(function(id){ guests['delete'](id); });
+  if (state.editingId && kill.indexOf(state.editingId) >= 0) resetForm();
+  renderAll();
+  return incoming.length;
+}
 async function mirrorMerge(){
   var file = await mirror.handle.getFile(), text = await file.text();
   if (!text.trim()) return 0;
-  var incoming = parseBackup(text).list.filter(function(e){
-    if (deletedIds.has(e[0])) return false;
-    var mine = guests.get(e[0]);
-    return !mine || String(e[1].updatedAt || '') > String(mine.updatedAt || '');
+  return mergeParsed(parseBackup(text));
+}
+/* ตรวจว่าไฟล์ที่เพิ่งเขียนคือไฟล์ที่อยู่คู่กับไฟล์แอปหรือไม่ ถ้าใช่ เครื่องอื่นจะโหลดข้อมูลขึ้นมาเองได้ */
+function checkSibling(){
+  if (!isFile || sibling.checking || sibling.side === 'same' || !mirror.at) return;
+  var wrote = mirror.at; sibling.checking = true;
+  loadSibling().then(function(d){
+    sibling.checking = false;
+    if (mirror.at !== wrote) return;
+    sibling.side = d && d.exportedAt === wrote ? 'same' : 'other';
+    renderBackup(); renderNotices();
   });
-  if (!incoming.length) return 0;
-  await idbTx(['guests'], function(tx){ incoming.forEach(function(e){ tx.objectStore('guests').put(e[1], e[0]); }); });
-  incoming.forEach(function(e){ guests.set(e[0], e[1]); });
-  renderAll();
-  return incoming.length;
 }
 function mirrorWrite(){
   if (!mirror.handle || mirror.state === 'ask') return Promise.resolve();
@@ -1089,11 +1164,12 @@ function mirrorWrite(){
   var now = new Date().toISOString();
   return (async function(){
     var w = await mirror.handle.createWritable();
-    await w.write(backupText(now));
+    await w.write(backupText(now, true));
     await w.close();
   })().then(function(){
     mirror.state = 'on'; mirror.at = now; state.backupAt = now;
     idbTx(['meta'], function(tx){ tx.objectStore('meta').put(now, 'backupAt'); }).catch(function(){});
+    checkSibling();
   }, function(e){
     mirror.state = e && e.name === 'NotAllowedError' ? 'ask' : 'error';
   }).then(function(){
@@ -1103,7 +1179,7 @@ function mirrorWrite(){
 }
 function mirrorSoon(){
   if (!mirror.handle || mirror.state === 'ask') return;
-  clearTimeout(mirror.timer); mirror.timer = setTimeout(mirrorWrite, 400);
+  clearTimeout(mirror.timer); mirror.timer = setTimeout(mirrorWrite, 150);
 }
 /* เริ่มใช้ไฟล์ที่ได้รับอนุญาตแล้ว: รับข้อมูลจากไฟล์ก่อน แล้วจึงเขียนทับด้วยข้อมูลรวม */
 async function mirrorStart(){
@@ -1120,56 +1196,68 @@ async function mirrorStart(){
 }
 function mirrorPick(){
   var picked = null;
-  window.showSaveFilePicker({suggestedName:'sapsuanphlu-backup-auto.json', types:[{description:'ไฟล์สำรองทะเบียนผู้เข้าพัก', accept:{'application/json':['.json']}}]}).then(async function(handle){
+  window.showSaveFilePicker({suggestedName:DATA_NAME, types:[{description:'ไฟล์ข้อมูลทะเบียนผู้เข้าพัก', accept:{'text/plain':['.txt']}}]}).then(async function(handle){
     picked = handle;
     var text = await (await handle.getFile()).text();
     if (text.trim()) parseBackup(text);
-    mirror.handle = handle; mirror.state = 'on';
+    mirror.handle = handle; mirror.state = 'on'; sibling.side = '';
     await idbTx(['meta'], function(tx){ tx.objectStore('meta').put(handle, 'mirror'); });
     var added = await mirrorStart();
-    if (mirror.state === 'on') formMsg('#mirror-msg', 'ok', added > 0 ? 'พบข้อมูลเดิมในไฟล์ นำเข้ามาในเครื่องนี้แล้ว ' + added + ' รายการ จากนี้แอปจะสำรองลงไฟล์นี้ให้เอง' : 'ตั้งค่าแล้ว จากนี้แอปจะสำรองลงไฟล์นี้ให้เองทุกครั้งที่มีการบันทึก');
+    if (mirror.state === 'on'){
+      var okMsg = added > 0 ? 'พบข้อมูลเดิมในไฟล์ โหลดขึ้นมาแล้ว ' + added + ' รายการ จากนี้จะบันทึกลงไฟล์นี้ทุกครั้ง' : 'จากนี้จะบันทึกลงไฟล์ ' + handle.name + ' ทุกครั้งที่เพิ่มหรือแก้ไข';
+      formMsg('#mirror-msg', 'ok', okMsg); toast(okMsg);
+    }
   }).catch(function(e){
     if (e && e.name === 'AbortError') return;
-    if (picked && mirror.handle !== picked) formMsg('#mirror-msg', 'crit', 'ไฟล์ที่เลือกมีข้อมูลอื่นอยู่ ไม่ใช่ไฟล์สำรองของแอปนี้ แอปจึงไม่เขียนทับ ให้ตั้งชื่อไฟล์ใหม่');
-    else formMsg('#mirror-msg', 'crit', 'ตั้งค่าสำรองอัตโนมัติไม่ได้ ลองใหม่อีกครั้ง');
+    var bad = picked && mirror.handle !== picked ? 'ไฟล์ที่เลือกมีข้อมูลอื่นอยู่ ไม่ใช่ไฟล์ข้อมูลของแอปนี้ แอปจึงไม่เขียนทับ ให้ตั้งชื่อไฟล์ใหม่' : 'เลือกไฟล์เก็บข้อมูลไม่ได้ ลองใหม่อีกครั้ง';
+    formMsg('#mirror-msg', 'crit', bad); toast(bad);
     renderBackup();
   });
 }
 function mirrorResume(){
-  if (!mirror.handle) return;
+  if (!mirror.handle || mirror.resuming) return;
+  mirror.resuming = true; mirror.asked = true;
   var ask = mirror.handle.requestPermission ? mirror.handle.requestPermission({mode:'readwrite'}) : Promise.resolve('granted');
   ask.then(function(perm){
     if (perm !== 'granted'){ mirror.state = 'ask'; renderBackup(); renderNotices(); return; }
     mirror.state = 'on';
-    return mirrorStart().then(function(added){ if (added > 0) toast('นำข้อมูลจากไฟล์สำรองเข้าเครื่องแล้ว ' + added + ' รายการ'); });
-  }).catch(function(){ mirror.state = 'error'; renderBackup(); renderNotices(); });
+    return mirrorStart().then(function(added){ if (added > 0) toast('โหลดข้อมูลจากไฟล์ขึ้นมาแล้ว ' + added + ' รายการ'); });
+  }).catch(function(){ mirror.state = 'error'; renderBackup(); renderNotices(); }).then(function(){ mirror.resuming = false; });
 }
 function mirrorOff(){
-  mirror.handle = null; mirror.state = 'off'; mirror.at = null; clearTimeout(mirror.timer);
+  mirror.handle = null; mirror.state = 'off'; mirror.at = null; sibling.side = ''; clearTimeout(mirror.timer);
   idbTx(['meta'], function(tx){ tx.objectStore('meta')['delete']('mirror'); }).catch(function(){});
   formMsg('#mirror-msg', '', ''); renderBackup(); renderNotices();
 }
 function renderMirror(){
-  var card = $('#mirror-card');
+  var card = $('#mirror-card'), row = $('#file-status-row'), line = $('#file-status');
   card.hidden = !canMirror || !state.ok || memOnly;
+  row.hidden = card.hidden || (!mirror.handle && !isFile);
   if (card.hidden) return;
   var st = $('#mirror-state'), detail = $('#mirror-detail'), name = mirror.handle ? mirror.handle.name : '';
+  var where = isFile ? 'เก็บไฟล์นี้ไว้โฟลเดอร์เดียวกับไฟล์แอปใน USB และใช้ชื่อ ' + DATA_NAME + ' ตามที่ตั้งให้ เมื่อเสียบ USB กับคอมพิวเตอร์เครื่องอื่นแล้วเปิดแอป ข้อมูลจะโหลดขึ้นมาเอง' : 'ถ้าย้ายไปใช้คอมพิวเตอร์เครื่องอื่น ให้เลือกไฟล์เดิม ข้อมูลจะตามมาด้วย';
   if (!mirror.handle){
-    st.className = 'state'; st.textContent = 'ยังไม่ได้ตั้งค่า';
-    detail.textContent = 'เลือกที่เก็บไฟล์ใน USB หนึ่งครั้ง จากนั้นทุกครั้งที่บันทึกหรือแก้ไข แอปจะเขียนข้อมูลล่าสุดลงไฟล์นั้นให้เอง ถ้าย้ายไปใช้คอมพิวเตอร์เครื่องอื่น ให้เลือกไฟล์เดิม ข้อมูลจะตามมาด้วย';
+    st.className = 'state warn'; st.textContent = 'ยังไม่ได้เลือกไฟล์เก็บข้อมูล';
+    detail.textContent = 'เลือกไฟล์หนึ่งครั้ง จากนั้นทุกครั้งที่เพิ่ม แก้ไข หรือลบ แอปจะเขียนข้อมูลทั้งหมดลงไฟล์นั้นทันที ' + where;
+    line.className = 'state warn'; line.textContent = 'ยังไม่ได้บันทึกลงไฟล์ ข้อมูลอยู่ในเบราว์เซอร์ของเครื่องนี้เท่านั้น';
   } else if (mirror.state === 'on'){
-    st.className = 'state ok'; st.textContent = 'กำลังสำรองลงไฟล์ ' + name;
-    detail.textContent = mirror.at ? 'เขียนล่าสุดเมื่อ ' + fmtWhen(mirror.at) : 'พร้อมเขียนเมื่อมีการบันทึกครั้งถัดไป';
+    st.className = 'state ok'; st.textContent = 'บันทึกลงไฟล์ ' + name + ' ทุกครั้งที่เพิ่มหรือแก้ไข';
+    detail.textContent = (mirror.at ? 'เขียนล่าสุดเมื่อ ' + fmtWhen(mirror.at) : 'พร้อมเขียนเมื่อมีการบันทึกครั้งถัดไป') +
+      (sibling.side === 'same' ? ' ไฟล์นี้อยู่คู่กับไฟล์แอป เครื่องอื่นที่เปิดแอปจาก USB นี้จะโหลดข้อมูลขึ้นมาเอง' :
+       sibling.side === 'other' ? ' ไฟล์นี้ไม่ได้อยู่โฟลเดอร์เดียวกับไฟล์แอป หรือใช้ชื่ออื่น เครื่องอื่นจึงจะไม่โหลดขึ้นมาเอง ถ้าต้องการให้โหลดเอง กดเลิกใช้ไฟล์นี้ แล้วเลือกใหม่โดยเก็บไว้คู่กับไฟล์แอปในชื่อ ' + DATA_NAME : '');
+    line.className = 'state ok'; line.textContent = 'บันทึกลงไฟล์ ' + name + ' แล้ว' + (mirror.at ? ' ล่าสุด ' + fmtWhen(mirror.at) : '');
   } else if (mirror.state === 'ask'){
-    st.className = 'state warn'; st.textContent = 'หยุดอยู่ รอการอนุญาต';
-    detail.textContent = 'เบราว์เซอร์ให้กดอนุญาตอีกครั้งหลังเปิดแอปใหม่ จึงจะเขียนไฟล์ ' + name + ' ต่อได้';
+    st.className = 'state warn'; st.textContent = 'รออนุญาตให้เขียนไฟล์ ' + name;
+    detail.textContent = 'หลังเปิดแอปใหม่ เบราว์เซอร์จะถามขออนุญาตแก้ไขไฟล์หนึ่งครั้ง กดอนุญาตแล้วแอปจะโหลดข้อมูลจากไฟล์และบันทึกต่อให้เอง ถ้ามีตัวเลือก “อนุญาตทุกครั้งที่เข้าชม” ให้เลือกข้อนั้น ครั้งต่อไปจะไม่ต้องกดอีก';
+    line.className = 'state warn'; line.textContent = 'ยังไม่ได้บันทึกลงไฟล์ ' + name + ' รอกดอนุญาต';
   } else {
     st.className = 'state warn'; st.textContent = 'เขียนไฟล์ ' + name + ' ไม่ได้';
     detail.textContent = 'ตรวจว่า USB ยังเสียบอยู่ แล้วกดลองอีกครั้ง ข้อมูลในเครื่องยังอยู่ครบ';
+    line.className = 'state warn'; line.textContent = 'เขียนไฟล์ ' + name + ' ไม่ได้ ตรวจว่า USB ยังเสียบอยู่';
   }
   $('#btn-mirror-pick').hidden = !!mirror.handle;
   $('#btn-mirror-resume').hidden = !mirror.handle || mirror.state === 'on';
-  $('#btn-mirror-resume').textContent = mirror.state === 'error' ? 'ลองอีกครั้ง' : 'เปิดสำรองอัตโนมัติต่อ';
+  $('#btn-mirror-resume').textContent = mirror.state === 'error' ? 'ลองอีกครั้ง' : 'อนุญาตให้เขียนไฟล์';
   $('#btn-mirror-off').hidden = !mirror.handle;
 }
 
@@ -1212,6 +1300,10 @@ $('#btn-restore-go').addEventListener('click', doRestore);
 $('#link-notice').addEventListener('click', function(){ notice.jump = true; });
 $('#btn-notice-pdf').addEventListener('click', downloadNotice);
 $('#btn-mirror-pick').addEventListener('click', mirrorPick);
+/* หลังเปิดแอปใหม่ เบราว์เซอร์ต้องการการกดหนึ่งครั้งก่อนให้เขียนไฟล์เดิม จึงขออนุญาตตอนกดครั้งแรกที่ใดก็ได้ */
+document.addEventListener('click', function(){
+  if (mirror.handle && mirror.state === 'ask' && !mirror.asked){ mirror.asked = true; mirrorResume(); }
+}, true);
 $('#btn-mirror-resume').addEventListener('click', mirrorResume);
 $('#btn-mirror-off').addEventListener('click', mirrorOff);
 $('#btn-restore-cancel').addEventListener('click', function(){ pendingRestore = null; $('#restore-confirm').hidden = true; formMsg('#backup-msg', '', ''); });
@@ -1235,6 +1327,16 @@ if (framed && window.claude && typeof window.claude.use === 'function'){
   catch (e) { if (framed){ memOnly = true; state.ok = true; } }
   state.booted = true;
   if (!canMirror) mirror.handle = null;
+  if (state.ok && !memOnly){
+    try {
+      var fromFile = await siblingFirst;
+      if (fromFile){
+        var got = await mergeParsed(parseBackup(JSON.stringify(fromFile)));
+        sibling.side = 'same';
+        if (got > 0) toast('โหลดข้อมูลจากไฟล์ ' + DATA_NAME + ' ขึ้นมาแล้ว ' + got + ' รายการ');
+      }
+    } catch (e) {}
+  }
   if (mirror.handle){
     mirror.state = 'ask';
     try {
